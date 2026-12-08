@@ -4,6 +4,7 @@ import type { InputState } from './game/types';
 import { SIM_FIXED_DT } from './game/types';
 import { createSceneRenderer } from './render/SceneRenderer';
 import { HudController } from './ui/HudController';
+import { TouchControls } from './ui/TouchControls';
 
 const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
 const viewportRoot = document.getElementById('viewport-root') as HTMLElement;
@@ -21,6 +22,33 @@ let pointerMoved = false;
 let queuedParry = false;
 let queuedSlash = false;
 let queuedDash = false;
+
+const touchControls = new TouchControls({
+  onParry: () => {
+    if (sim.mode === 'playing') queuedParry = true;
+  },
+  onSlash: () => {
+    if (sim.mode === 'playing') queuedSlash = true;
+  },
+  onDash: () => {
+    if (sim.mode === 'playing') queuedDash = true;
+  },
+  onPause: () => {
+    if (sim.mode === 'playing') {
+      sim.mode = 'paused';
+      clearTransientInputs();
+    }
+  },
+  onToggleMute: () => {
+    audio.unlock();
+    const muted = audio.toggleMute();
+    hud.syncMuteLabels(muted);
+    return muted;
+  },
+  onUnlockAudio: () => {
+    audio.unlock();
+  },
+});
 
 const hud = new HudController({
   onStart: () => {
@@ -45,7 +73,9 @@ const hud = new HudController({
   },
   onToggleMute: () => {
     audio.unlock();
-    return audio.toggleMute();
+    const muted = audio.toggleMute();
+    touchControls.syncMuteLabel(muted);
+    return muted;
   },
 });
 
@@ -54,6 +84,7 @@ function clearTransientInputs(): void {
   queuedSlash = false;
   queuedDash = false;
   heldKeys.clear();
+  touchControls.resetAllTouches();
 }
 
 // Keyboard controls: WASD/Arrows, Space/J Parry, Shift Dash, R Rematch, Esc Pause, M Mute, Enter Start
@@ -66,6 +97,7 @@ window.addEventListener('keydown', (e) => {
   if (code === 'KeyM') {
     const muted = audio.toggleMute();
     hud.syncMuteLabels(muted);
+    touchControls.syncMuteLabel(muted);
     return;
   }
 
@@ -78,7 +110,13 @@ window.addEventListener('keydown', (e) => {
     return;
   }
 
-  if (code === 'KeyR' && (sim.mode === 'playing' || sim.mode === 'paused' || sim.mode === 'victory' || sim.mode === 'defeat')) {
+  if (
+    code === 'KeyR' &&
+    (sim.mode === 'playing' ||
+      sim.mode === 'paused' ||
+      sim.mode === 'victory' ||
+      sim.mode === 'defeat')
+  ) {
     e.preventDefault();
     startNewRun(sim);
     clearTransientInputs();
@@ -111,10 +149,12 @@ window.addEventListener('keyup', (e) => {
 
 window.addEventListener('blur', () => {
   heldKeys.clear();
+  touchControls.resetAllTouches();
 });
 
-// Mouse aim + Left-Click Katana Slash + Right-Click Parry
+// Mouse aim + Left-Click Katana Slash + Right-Click Parry (desktop fine pointers)
 canvas.addEventListener('pointermove', (e) => {
+  if (e.pointerType === 'touch') return;
   pointerClientX = e.clientX;
   pointerClientY = e.clientY;
   pointerMoved = true;
@@ -122,6 +162,7 @@ canvas.addEventListener('pointermove', (e) => {
 
 canvas.addEventListener('pointerdown', (e) => {
   audio.unlock();
+  if (e.pointerType === 'touch') return;
   pointerClientX = e.clientX;
   pointerClientY = e.clientY;
   pointerMoved = true;
@@ -158,15 +199,27 @@ function buildInputSnapshot(): InputState {
   if (heldKeys.has('KeyW') || heldKeys.has('ArrowUp')) sy += 1;
   if (heldKeys.has('KeyS') || heldKeys.has('ArrowDown')) sy -= 1;
 
+  // Blend in smooth 360-degree virtual thumbstick vector when touch mode is active
+  const stick = touchControls.getMoveVector();
+  if (Math.hypot(stick.x, stick.y) > 0.01) {
+    sx = Math.max(-1, Math.min(1, sx + stick.x));
+    sy = Math.max(-1, Math.min(1, sy + stick.y));
+  }
+
   const worldMove = renderer.screenMoveToWorld(sx, sy);
-  const aim = pointerMoved ? renderer.screenToWorldAim(pointerClientX, pointerClientY) : null;
+
+  // On touch input, automatically lock aim onto 03 // RAIL WARDEN unless manually overridden by mouse
+  const useBossAutoAim = touchControls.isTouchActive() && !pointerMoved;
+  const aim = !useBossAutoAim && pointerMoved
+    ? renderer.screenToWorldAim(pointerClientX, pointerClientY)
+    : null;
 
   const snapshot: InputState = {
     moveX: worldMove.x,
     moveZ: worldMove.z,
     aimX: aim ? aim.x : sim.boss.x,
     aimZ: aim ? aim.z : sim.boss.z,
-    hasAim: pointerMoved && aim !== null,
+    hasAim: useBossAutoAim || (pointerMoved && aim !== null),
     parryPressed: queuedParry,
     slashPressed: queuedSlash,
     dashPressed: queuedDash,
@@ -200,6 +253,7 @@ function frame(nowMs: number): void {
   audio.processEvents(sim.audioQueue);
   renderer.render(sim, rawDt);
   hud.update(sim, rawDt);
+  touchControls.setPlayingVisible(sim.mode === 'playing');
 
   rafId = requestAnimationFrame(frame);
 }
@@ -228,6 +282,7 @@ document.addEventListener('visibilitychange', () => {
     if (sim.mode === 'playing') {
       sim.mode = 'paused';
       hud.update(sim, 0);
+      touchControls.setPlayingVisible(false);
     }
   }
 });
@@ -254,13 +309,17 @@ viewportRoot.addEventListener('contentvisibilityautostatechange', (event) => {
     bossState: sim.boss.state,
     playerHp: sim.player.hp,
     playerStamina: sim.player.stamina,
+    playerPos: { x: sim.player.x, z: sim.player.z },
     parryStreak: sim.stats.parryStreak,
     totalParries: sim.stats.totalParries,
     waterLiveTimer: sim.waterLiveTimer,
     comms: sim.comms.text,
+    touchActive: touchControls.isTouchActive(),
+    muted: audio.isMuted(),
   }),
 };
 
 // Initial render + kick off loop
 hud.update(sim, 0);
+touchControls.setPlayingVisible(false);
 startLoop();

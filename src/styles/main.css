@@ -34,7 +34,11 @@ body {
   color: var(--text-main);
   font-family: var(--font-mono);
   -webkit-font-smoothing: antialiased;
+  -webkit-user-select: none;
   user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
 }
 
 .viewport-root {
@@ -42,6 +46,7 @@ body {
   width: 100vw;
   height: 100dvh;
   overflow: hidden;
+  touch-action: none;
   content-visibility: auto;
   contain-intrinsic-size: 100vw 100dvh;
 }
@@ -680,4 +685,447 @@ kbd {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
+}
+
+/* ===========================
+   MOBILE / TOUCH CONTROLS
+   (Strictly hidden on desktop!)
+   =========================== */
+
+.touch-controls-hint,
+.touch-top-actions,
+.touch-controls,
+.rotate-hint {
+  display: none;
+}
+
+html.is-touch .controls-strip,
+html.is-touch .micro-controls,
+html.is-touch .primary-btn kbd,
+html.is-touch .ghost-btn kbd,
+html.is-touch .dialog-controls-ref {
+  display: none;
+}
+
+html.is-touch .touch-controls-hint {
+  display: block;
+  margin: 12px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid rgba(160, 190, 214, 0.25);
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--text-muted);
+  text-wrap: pretty;
+}
+
+html.is-touch .touch-controls-hint strong {
+  color: #ffe594;
+}
+
+/* Ensure comfortable >=44px touch targets on coarse devices */
+html.is-touch .primary-btn,
+html.is-touch .ghost-btn {
+  min-block-size: 44px;
+  min-inline-size: 44px;
+}
+
+html.is-touch .touch-top-actions:not([hidden]) {
+  position: absolute;
+  top: max(10px, env(safe-area-inset-top, 0px));
+  right: max(12px, env(safe-area-inset-right, 0px));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+  z-index: 16;
+}
+
+.touch-util-btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 11px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--text-main);
+  background: rgba(13, 20, 29, 0.78);
+  border: 1.5px solid rgba(168, 198, 222, 0.5);
+  border-radius: 4px;
+  touch-action: none;
+  cursor: pointer;
+}
+
+.touch-util-btn.is-muted {
+  color: var(--text-muted);
+  border-color: rgba(147, 167, 184, 0.35);
+}
+
+.touch-util-btn:active {
+  background: rgba(34, 52, 70, 0.92);
+  border-color: var(--cyan-bright);
+}
+
+html.is-touch .touch-controls:not([hidden]) {
+  position: absolute;
+  inset: 0;
+  display: block;
+  pointer-events: none;
+  z-index: 15;
+}
+
+/* Bottom-Left Floating Virtual Thumbstick */
+.touch-stick-zone {
+  position: absolute;
+  left: max(10px, env(safe-area-inset-left, 0px));
+  bottom: max(10px, env(safe-area-inset-bottom, 0px));
+  width: 148px;
+  height: 148px;
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.touch-stick-base {
+  position: relative;
+  width: 108px;
+  height: 108px;
+  border-radius: 50%;
+  background: rgba(14, 21, 31, 0.48);
+  border: 1.5px solid rgba(168, 204, 228, 0.45);
+  box-shadow:
+    inset 0 0 16px rgba(10, 15, 22, 0.72),
+    0 2px 12px rgba(6, 10, 16, 0.5);
+  display: grid;
+  place-items: center;
+  transition: border-color 0.12s ease, background-color 0.12s ease;
+}
+
+.touch-stick-base.is-active {
+  background: rgba(18, 29, 42, 0.62);
+  border-color: rgba(158, 217, 232, 0.88);
+}
+
+.touch-stick-crosshair {
+  position: absolute;
+  inset: 18px;
+  border-radius: 50%;
+  border: 1px dashed rgba(168, 204, 228, 0.22);
+  pointer-events: none;
+}
+
+.touch-stick-knob {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 34%, #cfeaf4 0%, #7cb4c9 62%, #3a5b6e 100%);
+  border: 1.5px solid #eef8fc;
+  box-shadow: 0 2px 10px rgba(8, 14, 22, 0.75);
+  pointer-events: none;
+  will-change: transform;
+}
+
+/* Bottom-Right Multi-Touch Action Cluster */
+.touch-actions {
+  position: absolute;
+  right: max(14px, env(safe-area-inset-right, 0px));
+  bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  width: 164px;
+  height: 152px;
+  pointer-events: none;
+}
+
+.touch-action-btn {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-family: var(--font-mono);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #f4f9fc;
+  text-shadow: 0 1px 2px var(--ink);
+  pointer-events: auto;
+  touch-action: none;
+  cursor: pointer;
+  transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.08s ease;
+}
+
+.touch-parry-btn {
+  right: 0;
+  bottom: 4px;
+  width: 72px;
+  height: 72px;
+  font-size: 12px;
+  background: rgba(229, 192, 80, 0.26);
+  border: 2px solid #f2d26d;
+  box-shadow:
+    inset 0 0 14px rgba(242, 210, 109, 0.24),
+    0 4px 14px rgba(6, 10, 16, 0.68);
+}
+
+.touch-parry-btn.is-pressed {
+  transform: scale(0.93);
+  background: rgba(242, 210, 109, 0.56);
+  box-shadow: 0 0 20px rgba(255, 225, 118, 0.72);
+}
+
+.touch-slash-btn {
+  right: 36px;
+  top: 4px;
+  width: 58px;
+  height: 58px;
+  font-size: 11px;
+  background: rgba(230, 73, 58, 0.28);
+  border: 2px solid #f07668;
+  box-shadow:
+    inset 0 0 12px rgba(230, 73, 58, 0.25),
+    0 4px 12px rgba(6, 10, 16, 0.65);
+}
+
+.touch-slash-btn.is-pressed {
+  transform: scale(0.93);
+  background: rgba(230, 73, 58, 0.58);
+  box-shadow: 0 0 18px rgba(240, 106, 92, 0.7);
+}
+
+.touch-dash-btn {
+  left: 4px;
+  bottom: 12px;
+  width: 56px;
+  height: 56px;
+  font-size: 11px;
+  background: rgba(103, 240, 255, 0.2);
+  border: 2px solid #9ed9e8;
+  box-shadow:
+    inset 0 0 12px rgba(103, 240, 255, 0.22),
+    0 4px 12px rgba(6, 10, 16, 0.65);
+}
+
+.touch-dash-btn.is-pressed {
+  transform: scale(0.93);
+  background: rgba(103, 240, 255, 0.48);
+  box-shadow: 0 0 18px rgba(103, 240, 255, 0.68);
+}
+
+/* ===========================
+   TOUCH RESPONSIVE HUD LAYOUT
+   Zero-overlap for 844x390 landscape & 390x844 portrait
+   =========================== */
+
+html.is-touch .boss-hud {
+  top: max(8px, env(safe-area-inset-top, 0px));
+  width: min(350px, calc(100vw - 380px));
+  min-width: 190px;
+  gap: 3px;
+}
+
+html.is-touch .boss-name {
+  font-size: 11px;
+}
+
+html.is-touch .boss-hp-track {
+  height: 9px;
+}
+
+html.is-touch .stagger-label {
+  font-size: 9px;
+}
+
+html.is-touch .stagger-track {
+  height: 5px;
+}
+
+/* Move Player HP/Stamina/PARRY cleanly to Top-Left in touch mode so Bottom-Left stays clear for Thumbstick */
+html.is-touch .player-hud {
+  top: max(8px, env(safe-area-inset-top, 0px));
+  left: max(12px, env(safe-area-inset-left, 0px));
+  bottom: auto;
+  gap: 5px;
+}
+
+html.is-touch .hp-diamond {
+  width: 17px;
+  height: 25px;
+}
+
+html.is-touch .stamina-parry-row {
+  gap: 8px;
+}
+
+html.is-touch .stamina-track {
+  width: 96px;
+  height: 9px;
+}
+
+html.is-touch .parry-counter {
+  font-size: 12px;
+  gap: 4px;
+}
+
+/* Convert CRT radio monitor to a sleek compact phosphor-green ticker in touch mode (zero overlap with action pads!) */
+html.is-touch .crt-comms {
+  right: auto;
+  left: 50%;
+  bottom: max(10px, env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  width: auto;
+  max-width: min(290px, calc(100vw - 350px));
+}
+
+html.is-touch .crt-bezel {
+  padding: 4px 6px;
+}
+
+html.is-touch .crt-operator,
+html.is-touch .crt-bezel-footer {
+  display: none;
+}
+
+html.is-touch .crt-screen {
+  padding: 4px 8px;
+  border-radius: 5px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+html.is-touch .crt-topbar {
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+html.is-touch .crt-signal {
+  display: none;
+}
+
+html.is-touch .crt-caption {
+  border-top: none;
+  padding-top: 0;
+  font-size: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Short-height Mobile Landscape (e.g. 844x390) Title & Modal compactness */
+@media (max-height: 460px) {
+  .title-overlay {
+    padding: max(10px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px))
+      max(10px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+    justify-content: center;
+  }
+
+  .title-panel {
+    max-width: 560px;
+    max-height: calc(100dvh - 20px);
+    overflow-y: auto;
+    padding: 14px 18px 12px;
+  }
+
+  .game-title {
+    font-size: 32px;
+  }
+
+  .title-tagline {
+    margin: 6px auto 12px;
+    font-size: 12px;
+  }
+
+  .title-actions {
+    margin-bottom: 10px;
+  }
+
+  .dialog-frame {
+    max-height: calc(100dvh - 20px);
+    overflow-y: auto;
+    padding: 14px 18px;
+  }
+
+  .dialog-title {
+    font-size: 20px;
+    margin-bottom: 8px;
+  }
+
+  .stats-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+
+  .stat-item {
+    padding: 6px 8px;
+  }
+
+  .stat-item dd {
+    font-size: 14px;
+  }
+}
+
+/* Narrow Portrait Phones (e.g. 390x844): stacked top HUD + sleek non-blocking rotate hint */
+@media (orientation: portrait) and (max-width: 600px) {
+  html.is-touch .boss-hud {
+    width: calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+  }
+
+  html.is-touch .player-hud {
+    top: calc(max(10px, env(safe-area-inset-top, 0px)) + 52px);
+    left: max(12px, env(safe-area-inset-left, 0px));
+  }
+
+  html.is-touch .touch-top-actions:not([hidden]) {
+    top: calc(max(10px, env(safe-area-inset-top, 0px)) + 52px);
+    right: max(12px, env(safe-area-inset-right, 0px));
+  }
+
+  html.is-touch .rotate-hint:not([hidden]) {
+    position: absolute;
+    top: calc(max(10px, env(safe-area-inset-top, 0px)) + 106px);
+    left: 50%;
+    transform: translateX(-50%);
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 6px 4px 12px;
+    background: rgba(14, 21, 31, 0.82);
+    border: 1px solid rgba(229, 192, 80, 0.55);
+    border-radius: 999px;
+    font-size: 11px;
+    color: #f3e4b2;
+    pointer-events: auto;
+    white-space: nowrap;
+    z-index: 16;
+  }
+
+  .rotate-dismiss-btn {
+    min-width: 32px;
+    min-height: 32px;
+    border: none;
+    background: transparent;
+    color: #f3e4b2;
+    font-family: var(--font-mono);
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0;
+  }
+
+  /* Float CRT radio ticker cleanly ABOVE the bottom thumbstick & parry pads */
+  html.is-touch .crt-comms {
+    bottom: calc(max(12px, env(safe-area-inset-bottom, 0px)) + 168px);
+    max-width: calc(100vw - 24px);
+  }
+
+  html.is-touch .touch-stick-zone {
+    width: 136px;
+    height: 136px;
+    left: max(8px, env(safe-area-inset-left, 0px));
+    bottom: max(14px, env(safe-area-inset-bottom, 0px));
+  }
+
+  html.is-touch .touch-actions {
+    right: max(10px, env(safe-area-inset-right, 0px));
+    bottom: max(14px, env(safe-area-inset-bottom, 0px));
+  }
 }

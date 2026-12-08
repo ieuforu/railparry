@@ -2,7 +2,10 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
     <title>RAILPARRY // 03 RAIL WARDEN</title>
     <link
       rel="icon"
@@ -102,6 +105,46 @@
             </div>
           </div>
         </aside>
+
+        <!-- Touch-Only Top-Right Utility Controls (hidden on desktop) -->
+        <div id="touch-top-actions" class="touch-top-actions" hidden>
+          <button type="button" id="touch-mute-btn" class="touch-util-btn" aria-label="Toggle audio" aria-pressed="false">
+            SFX
+          </button>
+          <button type="button" id="touch-pause-btn" class="touch-util-btn" aria-label="Pause game">
+            II
+          </button>
+        </div>
+
+        <!-- Touch-Only Dismissible Portrait Rotate Hint (non-blocking) -->
+        <div id="rotate-hint" class="rotate-hint" role="status" hidden>
+          <span>Rotate for best landscape play</span>
+          <button type="button" id="rotate-dismiss-btn" class="rotate-dismiss-btn" aria-label="Dismiss rotate hint">
+            ×
+          </button>
+        </div>
+
+        <!-- Touch-Only Multi-Touch Combat Controls (hidden on desktop) -->
+        <div id="touch-controls" class="touch-controls" hidden>
+          <div id="touch-stick-zone" class="touch-stick-zone" aria-label="Movement thumbstick">
+            <div id="touch-stick-base" class="touch-stick-base">
+              <div class="touch-stick-crosshair" aria-hidden="true"></div>
+              <div id="touch-stick-knob" class="touch-stick-knob"></div>
+            </div>
+          </div>
+
+          <div id="touch-actions" class="touch-actions" aria-label="Combat actions">
+            <button type="button" id="touch-slash-btn" class="touch-action-btn touch-slash-btn" aria-label="Katana slash">
+              SLASH
+            </button>
+            <button type="button" id="touch-dash-btn" class="touch-action-btn touch-dash-btn" aria-label="Dash">
+              DASH
+            </button>
+            <button type="button" id="touch-parry-btn" class="touch-action-btn touch-parry-btn" aria-label="Parry">
+              PARRY
+            </button>
+          </div>
+        </div>
       </div>
 
       <!-- Transparent Title Overlay over Live Rainy Aqueduct -->
@@ -131,6 +174,9 @@
             <li><kbd>R</kbd> Rematch</li>
             <li><kbd>ESC</kbd> Pause</li>
           </ul>
+          <p class="touch-controls-hint">
+            Left thumbstick moves · Auto-aim locks onto <strong>03 // RAIL WARDEN</strong> · Right pads: <strong>PARRY</strong> / <strong>SLASH</strong> / <strong>DASH</strong>
+          </p>
         </div>
       </section>
 

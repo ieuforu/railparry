@@ -34,6 +34,8 @@ Step onto a rain-slicked brutalist concrete transit aqueduct and duel **03 // RA
 | Pause / Resume | `Esc` |
 | Mute Audio | `M` |
 
+**Mobile / Touch**: On coarse-pointer touchscreens, RailParry automatically enables a translucent bottom-left floating thumbstick (with auto-aim locked onto `03 // RAIL WARDEN`), multi-touch bottom-right `PARRY` / `SLASH` / `DASH` pads, and top-right `SFX` / `PAUSE` buttons.
+
 ## Run Locally
 
 Requires Node.js and `pnpm`.

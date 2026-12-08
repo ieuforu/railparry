@@ -37,12 +37,11 @@ export function createSceneRenderer(canvas: HTMLCanvasElement): SceneRendererHan
   scene.fog = new THREE.Fog('#1c2633', 42, 86);
 
   // Hero-angle narrow-FOV isometric-style camera framing bottom-left protagonist & upper-right boss
-  const camera = new THREE.PerspectiveCamera(
-    34,
-    Math.max(1, window.innerWidth) / Math.max(1, window.innerHeight),
-    0.5,
-    120,
-  );
+  const computeFov = (aspect: number) =>
+    aspect < 1 ? Math.min(56, 34 / Math.pow(Math.max(0.38, aspect), 0.52)) : 34;
+
+  const initialAspect = Math.max(1, window.innerWidth) / Math.max(1, window.innerHeight);
+  const camera = new THREE.PerspectiveCamera(computeFov(initialAspect), initialAspect, 0.5, 120);
   const camOffset = new THREE.Vector3(-14.8, 19.2, 20.6);
   const camTarget = new THREE.Vector3(0.4, 1.0, 0.0);
   camera.position.copy(camTarget).add(camOffset);
@@ -100,7 +99,9 @@ export function createSceneRenderer(canvas: HTMLCanvasElement): SceneRendererHan
     const w = Math.max(1, window.innerWidth);
     const h = Math.max(1, window.innerHeight);
     const pr = Math.min(window.devicePixelRatio || 1, 2);
-    camera.aspect = w / h;
+    const aspect = w / h;
+    camera.aspect = aspect;
+    camera.fov = computeFov(aspect);
     camera.updateProjectionMatrix();
     renderer.setPixelRatio(pr);
     renderer.setSize(w, h, false);

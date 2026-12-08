@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { computeThumbstickVector } from '../../ui/TouchControls';
 import { isPointInWater } from '../arenaLayout';
 import { BOSS_CONSTANTS } from '../bossAI';
 import { computeRunRank } from '../parryLogic';
@@ -300,5 +301,24 @@ describe('RailParry core 60Hz simulation', () => {
     expect(sim.mode).toBe('victory');
     expect(sim.boss.hp).toBe(0);
     expect(sim.projectiles).toHaveLength(0);
+  });
+
+  it('computes deadzone, Y-inversion, and radius clamping cleanly for the mobile virtual thumbstick', () => {
+    // Inside deadzone produces zero movement
+    const dead = computeThumbstickVector(2, 2);
+    expect(dead.x).toBe(0);
+    expect(dead.y).toBe(0);
+
+    // Dragging straight UP (negative screen dy) produces +Y = 1 and clamps knob to maxRadius
+    const up = computeThumbstickVector(0, -120, 42, 0.12);
+    expect(up.x).toBeCloseTo(0, 5);
+    expect(up.y).toBeCloseTo(1, 5);
+    expect(up.knobY).toBeCloseTo(-42, 5);
+
+    // Dragging diagonally down-right produces normalized clamped vector
+    const diag = computeThumbstickVector(80, 80, 42, 0.12);
+    expect(diag.x).toBeCloseTo(Math.SQRT1_2, 4);
+    expect(diag.y).toBeCloseTo(-Math.SQRT1_2, 4);
+    expect(Math.hypot(diag.knobX, diag.knobY)).toBeCloseTo(42, 4);
   });
 });
