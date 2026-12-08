@@ -1,8 +1,16 @@
 # RAILPARRY
 
-**Live Demo:** https://railparry.selena.ink
+**Play Live:** [https://railparry.selena.ink](https://railparry.selena.ink)
+
+![RailParry cel-shaded parry boss rush gameplay](docs/demo.gif)
 
 A browser-based 90s anime cel-shaded isometric 3D **Parry Boss Rush** vertical slice inspired by *Furi* and `kevintngo/hollowcore`. Built procedurally from scratch with Three.js, custom GLSL cel/outline/water shaders, and Web Audio synthesis — zero external 3D asset packs or audio files.
+
+## Screenshots
+
+| Live Rainy Aqueduct Title | Active Parry & Cyan Counter-Bolts |
+| :---: | :---: |
+| ![RailParry title screen over cel-shaded rainy aqueduct](docs/screenshot-title.png) | ![RailParry golden parry ring reflecting cyan counter-bolts into 03 Rail Warden](docs/screenshot-combat.png) |
 
 ## Gameplay & Boss Fight (`03 // RAIL WARDEN`)
 
