@@ -55,6 +55,8 @@ export class HudController {
   private lastMode: GameMode = 'title';
   private lastCommsId = -1;
   private alertFlashTimer = 0;
+  private programmaticPauseClose = false;
+  private programmaticResultClose = false;
 
   constructor(actions: HudActions) {
     this.hudEl = document.getElementById('hud')!;
@@ -107,6 +109,10 @@ export class HudController {
     this.pauseDialog.addEventListener('close', () => {
       const choice = this.pauseDialog.returnValue;
       this.pauseDialog.returnValue = '';
+      if (this.programmaticPauseClose) {
+        this.programmaticPauseClose = false;
+        return;
+      }
       if (choice === 'rematch') {
         actions.onRematch();
       } else if (choice === 'title') {
@@ -125,10 +131,15 @@ export class HudController {
     this.resultDialog.addEventListener('close', () => {
       const choice = this.resultDialog.returnValue;
       this.resultDialog.returnValue = '';
-      if (choice === 'title') {
-        actions.onReturnTitle();
-      } else if (choice === 'rematch') {
+      if (this.programmaticResultClose) {
+        this.programmaticResultClose = false;
+        return;
+      }
+      if (choice === 'rematch') {
         actions.onRematch();
+      } else {
+        // 'title' or Esc dismissal ('') cleanly returns to Title instead of stranding end state
+        actions.onReturnTitle();
       }
     });
   }
@@ -195,6 +206,7 @@ export class HudController {
         this.pauseDialog.showModal();
       }
     } else if (this.pauseDialog.open) {
+      this.programmaticPauseClose = true;
       this.pauseDialog.close();
     }
 
@@ -218,6 +230,7 @@ export class HudController {
         this.resultDialog.showModal();
       }
     } else if (this.resultDialog.open) {
+      this.programmaticResultClose = true;
       this.resultDialog.close();
     }
   }

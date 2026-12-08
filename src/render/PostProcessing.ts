@@ -43,13 +43,22 @@ const ANIME_OUTLINE_SHADER = {
              (uCameraFar + uCameraNear - zNdc * (uCameraFar - uCameraNear));
     }
 
+    vec3 capPreBloom(vec3 c) {
+      // Softly cap extreme additive overlaps before UnrealBloomPass so multi-parry volleys
+      // stay razor-crisp and never wash out the arena into a white cloud.
+      float peak = max(c.r, max(c.g, c.b));
+      if (peak <= 1.35) return c;
+      float capped = 1.35 + (peak - 1.35) / (1.0 + (peak - 1.35) * 1.45);
+      return c * (capped / peak);
+    }
+
     void main() {
       vec4 base = texture2D(tDiffuse, vUv);
       float lum = max(base.r, max(base.g, base.b));
 
       // Skip ink lines over bright HDR emissive VFX so bloom stays clean
-      if (lum > 1.08) {
-        gl_FragColor = base;
+      if (lum > 1.06) {
+        gl_FragColor = vec4(capPreBloom(base.rgb), base.a);
         return;
       }
 
@@ -122,7 +131,7 @@ const ANIME_FINISH_SHADER = {
       vec3 col;
       float ca = uChromatic * (1.0 - uReducedMotion * 0.75);
       if (ca > 0.0005) {
-        vec2 offset = centered * ca * 0.018;
+        vec2 offset = centered * ca * 0.0045;
         float r = texture2D(tDiffuse, vUv + offset).r;
         float g = texture2D(tDiffuse, vUv).g;
         float b = texture2D(tDiffuse, vUv - offset).b;
@@ -134,8 +143,8 @@ const ANIME_FINISH_SHADER = {
       col = softRolloff(col);
 
       // Subtle cool slate edge vignette
-      float vig = smoothstep(0.95, 0.36, dist);
-      col *= mix(0.76, 1.0, vig);
+      float vig = smoothstep(1.05, 0.38, dist);
+      col *= mix(0.84, 1.0, vig);
 
       // Subtle 90s cel film grain
       float grainSeed = floor(uTime * 24.0) * 0.037;
@@ -198,12 +207,12 @@ export function createPostPipeline(
   outlinePass.uniforms.uCameraFar.value = camera.far;
   composer.addPass(outlinePass);
 
-  // Selective bloom: only HDR emissive elements (bullets, parry ring, slash arc, cyan bolts, amber laser)
+  // Selective bloom: controlled crisp anime glow strictly above matte cel world
   const bloomPass = new UnrealBloomPass(
     new THREE.Vector2(width, height),
-    0.46, // crisp controlled strength
-    0.34, // tight anime glow radius
-    1.04, // threshold strictly above matte cel-shaded world!
+    0.24, // refined non-blinding anime bloom
+    0.22, // tight clean glow radius
+    1.08, // threshold strictly above matte cel-shaded world & water body
   );
   composer.addPass(bloomPass);
 

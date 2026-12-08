@@ -46,79 +46,88 @@ const WATER_FRAGMENT_SHADER = /* glsl */ `
     return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
   }
 
-  // Procedural rain ripple rings across water surface
+  // Organic, sparse raindrop ripple rings (jittered positions, ~22% active per cell -> no polka-dot grid!)
   float rainRipples(vec2 wp, float t) {
-    vec2 cell = floor(wp * 0.55);
-    vec2 local = fract(wp * 0.55) - 0.5;
-    float seed = hash(cell);
-    float phase = fract(t * (0.55 + seed * 0.45) + seed * 6.28);
-    float dist = length(local);
-    float ring = abs(dist - phase * 0.44);
-    float mask = smoothstep(0.032, 0.008, ring) * (1.0 - phase);
-    return mask;
+    vec2 scaled = wp * 0.38;
+    vec2 cell = floor(scaled);
+    vec2 local = fract(scaled);
+    float s1 = hash(cell);
+    if (s1 < 0.74) return 0.0;
+    float s2 = hash(cell + vec2(17.3, 41.7));
+    float s3 = hash(cell + vec2(91.1, 13.9));
+    vec2 center = vec2(0.24 + s2 * 0.52, 0.24 + s3 * 0.52);
+    float phase = fract(t * (0.48 + s2 * 0.36) + s1 * 6.28);
+    float dist = length(local - center);
+    float ring = abs(dist - phase * 0.26);
+    float fade = (1.0 - phase) * smoothstep(0.0, 0.12, phase);
+    return smoothstep(0.016, 0.004, ring) * fade;
   }
 
   void main() {
     vec2 wp = vWorldPos.xz;
     float absZ = abs(wp.y);
 
-    // Base cel-shaded deep rainy water channel tones
-    vec3 deepWater = vec3(0.11, 0.20, 0.27);
-    vec3 midWater = vec3(0.17, 0.30, 0.40);
-    vec3 skyReflect = vec3(0.45, 0.67, 0.79);
-    vec3 edgeHighlight = vec3(0.68, 0.86, 0.94);
+    // Base cel-shaded deep rainy water channel tones (kept well under bloom threshold 1.08)
+    vec3 deepWater = vec3(0.12, 0.22, 0.30);
+    vec3 midWater = vec3(0.19, 0.33, 0.44);
+    vec3 skyReflect = vec3(0.42, 0.63, 0.76);
+    vec3 edgeHighlight = vec3(0.62, 0.80, 0.89);
 
     // Distance to concrete shoreline edges (deck curb at |z|=4.85 and outer curb at |z|=9.2)
     float edgeDist = min(abs(absZ - 4.85), abs(absZ - 9.2));
-    float flowWave = noise(vec2(wp.x * 0.42 + uTime * 0.18, wp.y * 0.65 - uTime * 0.12));
-    float reflectBand = noise(vec2(wp.x * 0.22 - uTime * 0.08, wp.y * 0.85));
+    float flowWave = noise(vec2(wp.x * 0.42 + uTime * 0.16, wp.y * 0.65 - uTime * 0.11));
+    float reflectBand = noise(vec2(wp.x * 0.20 - uTime * 0.07, wp.y * 0.82));
 
     // Stepped 90s anime reflection puddles (hard cel boundaries)
     vec3 col = deepWater;
-    float midMask = step(0.36, flowWave * 0.65 + (1.0 - clamp(edgeDist * 0.45, 0.0, 1.0)) * 0.55);
+    float midMask = step(0.38, flowWave * 0.62 + (1.0 - clamp(edgeDist * 0.45, 0.0, 1.0)) * 0.52);
     col = mix(col, midWater, midMask);
 
-    float skyMask = step(0.62, reflectBand * 0.72 + (1.0 - clamp(edgeDist * 0.55, 0.0, 1.0)) * 0.5);
-    col = mix(col, skyReflect, skyMask * 0.85);
+    float skyMask = step(0.64, reflectBand * 0.68 + (1.0 - clamp(edgeDist * 0.55, 0.0, 1.0)) * 0.46);
+    col = mix(col, skyReflect, skyMask * 0.78);
 
     // Crisp shoreline meniscus highlight
-    float foam = smoothstep(0.32, 0.06, edgeDist + (flowWave - 0.5) * 0.2);
-    col = mix(col, edgeHighlight, foam * 0.55);
+    float foam = smoothstep(0.28, 0.05, edgeDist + (flowWave - 0.5) * 0.18);
+    col = mix(col, edgeHighlight, foam * 0.45);
 
-    // Raindrop ripple rings
-    float ripples = rainRipples(wp, uTime) + rainRipples(wp + vec2(3.7, 1.9), uTime * 0.85 + 1.3);
-    col += vec3(0.45, 0.68, 0.80) * clamp(ripples, 0.0, 1.0) * 0.55;
+    // Subtle organic raindrop ripples
+    float ripples = rainRipples(wp, uTime) + rainRipples(wp + vec2(4.9, 2.7), uTime * 0.82 + 2.1);
+    col += vec3(0.38, 0.60, 0.72) * clamp(ripples, 0.0, 1.0) * 0.28;
 
     // Player footstep ripple when wading in water
     if (uPlayerInWater > 0.5) {
       float pd = length(wp - uPlayerPos);
-      float pRing = smoothstep(0.12, 0.02, abs(pd - fract(uTime * 1.4) * 1.3));
-      col += vec3(0.65, 0.88, 0.96) * pRing * 0.5;
+      float pRing = smoothstep(0.09, 0.015, abs(pd - fract(uTime * 1.4) * 1.2));
+      col += vec3(0.55, 0.78, 0.88) * pRing * 0.42;
     }
 
-    // LIVE ELECTRIFICATION ARCS (OP: WATER IS LIVE!)
+    // LIVE ELECTRIFICATION ARCS (OP: WATER IS LIVE!):
+    // Keep water surface dark slate-teal with thin, jagged amber & cyan lightning arcs!
     if (uWaterLive > 0.01) {
       float live = clamp(uWaterLive, 0.0, 1.0);
-      // Jagged lightning branches via warped noise ridges
-      float arcN1 = abs(noise(vec2(wp.x * 1.3 + uTime * 5.2, wp.y * 1.9 - uTime * 3.1)) - 0.5);
-      float arcN2 = abs(noise(vec2(wp.x * 2.4 - uTime * 7.5, wp.y * 2.6 + uTime * 4.2)) - 0.5);
-      float bolt1 = smoothstep(0.055, 0.008, arcN1);
-      float bolt2 = smoothstep(0.042, 0.006, arcN2);
-      float pulse = 0.72 + 0.28 * sin(uTime * 14.0 + wp.x * 0.8);
+      // Localized storm patches so arcs snake sporadically instead of washing out the whole channel
+      float patchMask = smoothstep(0.36, 0.68, noise(vec2(wp.x * 0.28 + uTime * 0.9, wp.y * 0.45)));
+      float warp = noise(vec2(wp.x * 1.4, wp.y * 1.4 - uTime * 3.5)) * 0.32;
+      float arcN1 = abs(noise(vec2(wp.x * 1.05 + warp + uTime * 4.2, wp.y * 1.55 - uTime * 2.8)) - 0.5);
+      float arcN2 = abs(noise(vec2(wp.x * 1.9 - warp - uTime * 6.0, wp.y * 2.1 + uTime * 3.4)) - 0.5);
 
-      // Electric cyan-blue water charge + vibrant amber-gold lightning arcs
-      col += vec3(0.14, 0.52, 0.74) * live * 0.55 * pulse;
-      col += vec3(1.55, 1.15, 0.35) * bolt1 * live * 1.15;
-      col += vec3(0.75, 1.55, 1.75) * bolt2 * live * 1.1;
+      float goldBolt = smoothstep(0.022, 0.004, arcN1) * patchMask;
+      float cyanBolt = smoothstep(0.018, 0.003, arcN2) * (0.45 + 0.55 * patchMask);
+
+      // Subtle cool electric tint stays strictly below bloom threshold (<= 0.65)
+      col = mix(col, col + vec3(0.05, 0.14, 0.22), live * 0.65);
+      // Razor-thin glowing electric veins (gold & cyan arcs)
+      col += vec3(1.22, 0.92, 0.28) * goldBolt * live;
+      col += vec3(0.45, 1.15, 1.32) * cyanBolt * live * 0.9;
     }
 
-    // Direct laser water strike starburst glow
+    // Tight localized amber laser impact starburst & ripple on water surface
     if (uLaserActive > 0.5) {
       float ld = length(wp - uLaserImpact);
-      float impactGlow = exp(-ld * 0.75);
-      col += vec3(1.85, 1.25, 0.35) * impactGlow * 1.2;
-      float ring = smoothstep(0.14, 0.02, abs(ld - fract(uTime * 3.2) * 2.6));
-      col += vec3(1.6, 1.35, 0.65) * ring * 0.9;
+      float impactGlow = exp(-ld * 1.35);
+      col += vec3(1.35, 0.92, 0.28) * impactGlow * 0.85;
+      float ring = smoothstep(0.09, 0.015, abs(ld - fract(uTime * 3.0) * 2.1));
+      col += vec3(1.25, 1.02, 0.45) * ring * 0.65;
     }
 
     gl_FragColor = vec4(col, 0.96);
@@ -139,58 +148,58 @@ export function buildArena(): ArenaBuildResult {
   const pillarTex = createPillarCrackTexture();
 
   const deckMat = createCelMaterial({
-    baseColor: '#576779',
-    shadowColor: '#2c3745',
-    highlightColor: '#728496',
-    rimColor: '#96bdd6',
-    rimStrength: 0.16,
+    baseColor: '#5c6d7f',
+    shadowColor: '#364354',
+    highlightColor: '#76899c',
+    rimColor: '#98c0da',
+    rimStrength: 0.18,
     map: concreteTex,
   });
 
   const darkConcreteMat = createCelMaterial({
-    baseColor: '#3a4654',
-    shadowColor: '#1c232d',
-    highlightColor: '#505f70',
-    rimStrength: 0.12,
+    baseColor: '#435162',
+    shadowColor: '#25303d',
+    highlightColor: '#5a6b7e',
+    rimStrength: 0.14,
   });
 
   const pillarMat = createCelMaterial({
-    baseColor: '#5f6f80',
-    shadowColor: '#2e3a48',
-    highlightColor: '#7a8c9e',
-    rimColor: '#a2c6dc',
-    rimStrength: 0.25,
+    baseColor: '#667788',
+    shadowColor: '#3a4858',
+    highlightColor: '#8497aa',
+    rimColor: '#a6cae0',
+    rimStrength: 0.28,
     map: pillarTex,
   });
 
   const hazardMat = createCelMaterial({
-    baseColor: '#d0d0d0',
-    shadowColor: '#666b75',
-    highlightColor: '#ececec',
+    baseColor: '#d4d4d4',
+    shadowColor: '#767c86',
+    highlightColor: '#efefef',
     rimStrength: 0.1,
     map: hazardTex,
   });
 
   const railSteelMat = createCelMaterial({
-    baseColor: '#6e7b8a',
-    shadowColor: '#242c36',
-    highlightColor: '#a8bdd0',
-    rimColor: '#c4def2',
+    baseColor: '#768596',
+    shadowColor: '#303b48',
+    highlightColor: '#b0c5d8',
+    rimColor: '#c8e2f4',
     rimStrength: 0.45,
   });
 
   const sleeperMat = createCelMaterial({
-    baseColor: '#2e333c',
-    shadowColor: '#171b22',
-    highlightColor: '#454c58',
-    rimStrength: 0.08,
+    baseColor: '#39414d',
+    shadowColor: '#20262f',
+    highlightColor: '#505a68',
+    rimStrength: 0.1,
   });
 
   const ballastMat = createCelMaterial({
-    baseColor: '#232a34',
-    shadowColor: '#12161d',
-    highlightColor: '#303946',
-    rimStrength: 0.05,
+    baseColor: '#2b3441',
+    shadowColor: '#1a212b',
+    highlightColor: '#3b4656',
+    rimStrength: 0.06,
   });
 
   // 1. Sub-floor concrete basin under the whole aqueduct
@@ -199,11 +208,11 @@ export function buildArena(): ArenaBuildResult {
   basin.position.set(0, -1.05, 0);
   group.add(basin);
 
-  // 2. Central Cracked Concrete Platform (with sculpted fracture inlet on +Z edge)
+  // 2. Central Cracked Concrete Platform running continuously down the aqueduct corridor
   const deckShape = new THREE.Shape();
   // Shape coordinates are in (x, y) mapped to world (x, -z) when rotated -PI/2 around X
   // So shapeY = -worldZ!
-  const halfLen = 22.0;
+  const halfLen = 30.0;
   const deckZ = ARENA_BOUNDS.deckHalfZ;
   deckShape.moveTo(-halfLen, deckZ);
   deckShape.lineTo(halfLen, deckZ);
@@ -269,31 +278,32 @@ export function buildArena(): ArenaBuildResult {
       uPlayerInWater: { value: 0 },
     },
   });
-  // Single recessed water plane spanning under & around the concrete deck
-  const waterPlane = new THREE.Mesh(new THREE.PlaneGeometry(54, 18.8), waterMat);
+  // Single recessed water plane spanning smoothly down the entire aqueduct corridor
+  const waterPlane = new THREE.Mesh(new THREE.PlaneGeometry(66, 18.8), waterMat);
   waterPlane.rotation.x = -Math.PI / 2;
   waterPlane.position.y = -0.22;
   waterPlane.layers.set(1); // Keep water out of Sobel solid normal pass so cracks/ripples stay razor clean
   group.add(waterPlane);
 
-  // 4. Outer Concrete Hazard Curbs bordering both railway tracks
-  const curbGeo = new THREE.BoxGeometry(56, 0.62, 1.05);
+  // 4. Outer Concrete Hazard Curbs bordering both railway tracks (clean 45-deg hazard stripes)
+  const curbGeo = new THREE.BoxGeometry(64, 0.62, 1.08);
   for (const side of [-1, 1] as const) {
     const curb = new THREE.Mesh(curbGeo, hazardMat);
     curb.position.set(0, -0.18, side * 9.55);
     group.add(curb);
 
     // Outer railway retaining wall
-    const wall = new THREE.Mesh(new THREE.BoxGeometry(62, 2.2, 1.8), darkConcreteMat);
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(68, 2.2, 1.8), darkConcreteMat);
     wall.position.set(0, 0.35, side * 15.2);
     group.add(wall);
   }
 
-  // End barriers along X so the arena feels bounded by transit tunnel portals
-  for (const endX of [-16.6, 16.6]) {
-    const beam = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.42, 18.4), hazardMat);
-    beam.position.set(endX, -0.05, 0);
-    group.add(beam);
+  // Subtle low concrete end-stops strictly on the central deck (keeping water channels unobstructed!)
+  for (const endX of [-15.8, 15.8]) {
+    const deckStop = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.24, 9.6), darkConcreteMat);
+    deckStop.position.set(endX, 0.08, 0);
+    addInkOutline(deckStop, 0.024);
+    group.add(deckStop);
   }
 
   // 5. Dual Recessed Parallel Railway Tracks (z = -12.1 and z = +12.1)
@@ -423,9 +433,9 @@ export function buildArena(): ArenaBuildResult {
   trainGroup.add(rearLight);
   group.add(trainGroup);
 
-  // Trackside amber warning strips & slipstream energy ribbons (one per rail side)
+  // Trackside amber warning strips & slipstream energy ribbons (controlled non-whiteout HDR)
   const warningMatNeg = new THREE.MeshBasicMaterial({
-    color: new THREE.Color(2.0, 1.15, 0.25),
+    color: new THREE.Color(1.35, 0.78, 0.22),
     transparent: true,
     opacity: 0,
     side: THREE.DoubleSide,

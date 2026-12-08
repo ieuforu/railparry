@@ -43,24 +43,24 @@ const PARRY_RING_FRAG = /* glsl */ `
     vec2 sp = p / expand;
     float sr = length(sp);
 
-    // Outer & inner concentric crisp thin golden circles
-    float outerRing = smoothstep(0.028, 0.008, abs(sr - 0.94));
-    float midRing = smoothstep(0.020, 0.006, abs(sr - 0.80));
-    float innerRing = smoothstep(0.018, 0.005, abs(sr - 0.64));
+    // Outer & inner concentric razor-thin golden circles (matching 90s anime reference)
+    float outerRing = smoothstep(0.018, 0.005, abs(sr - 0.94));
+    float midRing = smoothstep(0.014, 0.004, abs(sr - 0.80));
+    float innerRing = smoothstep(0.012, 0.003, abs(sr - 0.64));
 
-    // Inscribed twin rotated geometric squares / octagram lattice (iconic anime parry circle!)
+    // Inscribed twin rotated geometric squares / octagram lattice
     float ang = 0.3927 + uProgress * 0.45;
     mat2 rot1 = mat2(cos(ang), -sin(ang), sin(ang), cos(ang));
     mat2 rot2 = mat2(cos(-ang + 0.7854), -sin(-ang + 0.7854), sin(-ang + 0.7854), cos(-ang + 0.7854));
-    float oct1 = smoothstep(0.018, 0.005, sdPolygon(rot1 * sp, 0.66, 4.0));
-    float oct2 = smoothstep(0.018, 0.005, sdPolygon(rot2 * sp, 0.66, 4.0));
-    float hex = smoothstep(0.014, 0.004, sdPolygon(sp, 0.74, 8.0));
+    float oct1 = smoothstep(0.013, 0.004, sdPolygon(rot1 * sp, 0.66, 4.0));
+    float oct2 = smoothstep(0.013, 0.004, sdPolygon(rot2 * sp, 0.66, 4.0));
+    float hex = smoothstep(0.010, 0.003, sdPolygon(sp, 0.74, 8.0));
 
-    float line = clamp(outerRing + midRing * 0.85 + innerRing * 0.65 + (oct1 + oct2) * 0.72 + hex * 0.45, 0.0, 1.0);
+    float line = clamp(outerRing + midRing * 0.8 + innerRing * 0.6 + (oct1 + oct2) * 0.68 + hex * 0.42, 0.0, 1.0);
     float fade = (1.0 - smoothstep(0.45, 1.0, uProgress)) * smoothstep(0.0, 0.06, uProgress);
 
-    vec3 goldCol = mix(vec3(1.45, 1.18, 0.58), vec3(2.2, 1.95, 1.2), uPerfect);
-    float alpha = line * fade * (0.78 + 0.22 * uPerfect);
+    vec3 goldCol = mix(vec3(1.18, 0.98, 0.52), vec3(1.48, 1.30, 0.74), uPerfect);
+    float alpha = line * fade * (0.72 + 0.22 * uPerfect);
     if (alpha < 0.02) discard;
 
     gl_FragColor = vec4(goldCol, alpha);
@@ -96,22 +96,22 @@ const SLASH_ARC_FRAG = /* glsl */ `
     if (a > head || a < tail) discard;
     float arcNorm = clamp((a - tail) / max(0.001, head - tail), 0.0, 1.0);
 
-    // Tapered crescent silhouette: thick near the leading edge, razor sharp at tail
-    float innerEdge = mix(0.84, 0.44, pow(arcNorm, 0.7));
-    float outerEdge = mix(0.88, 0.98, pow(arcNorm, 0.45));
-    float radialMask = smoothstep(innerEdge - 0.04, innerEdge + 0.06, r) *
-                       smoothstep(outerEdge + 0.02, outerEdge - 0.04, r);
+    // Tapered crescent silhouette: razor-sharp 90s OVA ink arc that never obscures protagonist
+    float innerEdge = mix(0.88, 0.58, pow(arcNorm, 0.72));
+    float outerEdge = mix(0.91, 0.98, pow(arcNorm, 0.45));
+    float radialMask = smoothstep(innerEdge - 0.03, innerEdge + 0.04, r) *
+                       smoothstep(outerEdge + 0.02, outerEdge - 0.03, r);
 
     // Crisp bright inner core vs warm amber/gold outer edge
     float core = smoothstep(0.35, 0.92, arcNorm) *
-                 smoothstep(innerEdge + 0.05, mix(innerEdge, outerEdge, 0.55), r);
+                 smoothstep(innerEdge + 0.04, mix(innerEdge, outerEdge, 0.55), r);
 
-    vec3 outerCol = uIsParry > 0.5 ? vec3(1.65, 1.25, 0.48) : vec3(1.15, 1.45, 1.75);
-    vec3 coreCol = uIsParry > 0.5 ? vec3(2.4, 2.35, 2.0) : vec3(2.1, 2.25, 2.4);
+    vec3 outerCol = uIsParry > 0.5 ? vec3(1.26, 0.94, 0.38) : vec3(0.85, 1.12, 1.38);
+    vec3 coreCol = uIsParry > 0.5 ? vec3(1.58, 1.50, 1.24) : vec3(1.42, 1.52, 1.65);
     vec3 col = mix(outerCol, coreCol, core);
 
-    float fade = 1.0 - smoothstep(0.55, 1.0, uProgress);
-    float alpha = radialMask * fade * smoothstep(0.0, 0.14, arcNorm);
+    float fade = 1.0 - smoothstep(0.5, 1.0, uProgress);
+    float alpha = radialMask * fade * smoothstep(0.0, 0.14, arcNorm) * 0.9;
     if (alpha < 0.02) discard;
 
     gl_FragColor = vec4(col, alpha);
@@ -335,7 +335,7 @@ export function createProtagonistRig(scene: THREE.Scene): ProtagonistRig {
   shadowDisc.layers.set(1);
   group.add(shadowDisc);
 
-  // Pooled Golden Geometric Parry Rings (Layer 1 so bloom illuminates them crisply)
+  // Pooled Golden Geometric Parry Rings (NormalBlending prevents additive whiteout!)
   const parryRingPool: Array<{ mesh: THREE.Mesh; mat: THREE.ShaderMaterial }> = [];
   for (let i = 0; i < 4; i++) {
     const mat = new THREE.ShaderMaterial({
@@ -343,14 +343,13 @@ export function createProtagonistRig(scene: THREE.Scene): ProtagonistRig {
       fragmentShader: PARRY_RING_FRAG,
       transparent: true,
       depthWrite: false,
-      blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
       uniforms: {
         uProgress: { value: 1 },
         uPerfect: { value: 0 },
       },
     });
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 7.2), mat);
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(6.3, 6.3), mat);
     mesh.rotation.x = -Math.PI / 2;
     mesh.visible = false;
     mesh.layers.set(1);
@@ -358,7 +357,7 @@ export function createProtagonistRig(scene: THREE.Scene): ProtagonistRig {
     parryRingPool.push({ mesh, mat });
   }
 
-  // Pooled White-Gold Crescent Ink-Slash Arcs
+  // Pooled White-Gold Crescent Ink-Slash Arcs (NormalBlending keeps crescent sharp & clean)
   const slashPool: Array<{ mesh: THREE.Mesh; mat: THREE.ShaderMaterial }> = [];
   for (let i = 0; i < 6; i++) {
     const mat = new THREE.ShaderMaterial({
@@ -366,7 +365,6 @@ export function createProtagonistRig(scene: THREE.Scene): ProtagonistRig {
       fragmentShader: SLASH_ARC_FRAG,
       transparent: true,
       depthWrite: false,
-      blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
       uniforms: {
         uProgress: { value: 1 },
@@ -374,7 +372,7 @@ export function createProtagonistRig(scene: THREE.Scene): ProtagonistRig {
         uDirection: { value: 1 },
       },
     });
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(8.2, 8.2), mat);
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(6.6, 6.6), mat);
     mesh.rotation.x = -Math.PI / 2;
     mesh.visible = false;
     mesh.layers.set(1);
@@ -439,13 +437,13 @@ export function createProtagonistRig(scene: THREE.Scene): ProtagonistRig {
     leftLeg.rotation.z = stride;
     rightLeg.rotation.z = -stride;
 
-    // Flash / i-frame feedback
-    const flash = p.hitFlashTimer > 0 ? 1.0 : p.parrySuccessFlash > 0 ? 0.55 : 0.0;
+    // Keep dark-navy coat & crimson scarf crisp even during parry freeze-frame
+    const flash = p.hitFlashTimer > 0 ? 0.72 : p.parrySuccessFlash > 0 ? 0.16 : 0.0;
     for (const mat of characterMaterials) {
       mat.uniforms.uFlash.value = flash;
     }
     bladeMat.uniforms.uEmissiveIntensity.value =
-      p.parryActiveTimer > 0 || p.parrySuccessFlash > 0 ? 1.8 : 0.35;
+      p.parryActiveTimer > 0 || p.parrySuccessFlash > 0 ? 1.15 : 0.25;
 
     // Update Verlet/spring crimson scarf in world space
     const anchorX = p.x - Math.cos(p.facing) * 0.14;

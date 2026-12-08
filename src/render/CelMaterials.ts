@@ -28,12 +28,13 @@ export const SHARED_CEL_LIGHTING: SharedLightingUniforms = {
 };
 
 const CEL_VERTEX_SHADER = /* glsl */ `
+  uniform vec2 uMapRepeat;
   varying vec3 vWorldNormal;
   varying vec3 vWorldPos;
   varying vec2 vUv;
 
   void main() {
-    vUv = uv;
+    vUv = uv * uMapRepeat;
     vec4 worldPos = modelMatrix * vec4(position, 1.0);
     vWorldPos = worldPos.xyz;
     vWorldNormal = normalize(mat3(modelMatrix) * normal);
@@ -139,6 +140,7 @@ export function createCelMaterial(opts: CelMaterialOptions): THREE.ShaderMateria
       uEmissiveIntensity: { value: opts.emissiveIntensity ?? 0.0 },
       uFlash: { value: 0.0 },
       uMap: { value: opts.map ?? FALLBACK_WHITE_TEXTURE },
+      uMapRepeat: { value: opts.map ? opts.map.repeat.clone() : new THREE.Vector2(1, 1) },
       uUseMap: { value: opts.map ? 1.0 : 0.0 },
       uLightDir: SHARED_CEL_LIGHTING.uLightDir,
       uDynamicLightPos: SHARED_CEL_LIGHTING.uDynamicLightPos,
@@ -272,55 +274,131 @@ export function createConcreteDeckTexture(): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.ClampToEdgeWrapping;
-  tex.repeat.set(2.5, 1);
+  tex.repeat.set(1, 1);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 
 /**
- * Weathered muted yellow-black diagonal hazard stripe texture for rail curbs.
+ * Weathered muted yellow-black 45-degree diagonal hazard stripe texture for rail curbs.
+ * Square 128x128 tile repeated evenly along curb length for crisp non-smeared chevrons.
  */
 export function createHazardStripeTexture(): THREE.CanvasTexture {
+  const size = 128;
   const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 64;
+  canvas.width = size;
+  canvas.height = size;
   const ctx = canvas.getContext('2d')!;
 
-  ctx.fillStyle = '#252a32';
-  ctx.fillRect(0, 0, 256, 64);
+  ctx.fillStyle = '#20262e';
+  ctx.fillRect(0, 0, size, size);
 
-  // Diagonal weathered amber-ochre stripes matching the muted 90s palette
-  ctx.fillStyle = '#c4862c';
-  const stripeW = 24;
-  for (let x = -64; x < 320; x += stripeW * 2) {
+  // Seamless 45-degree diagonal weathered ochre-amber stripes (1 full bold chevron per tile)
+  ctx.fillStyle = '#bd7f26';
+  const period = 128;
+  const stripeW = 58;
+  for (let offset = -size; offset < size * 2; offset += period) {
     ctx.beginPath();
-    ctx.moveTo(x, 64);
-    ctx.lineTo(x + stripeW, 64);
-    ctx.lineTo(x + stripeW + 36, 0);
-    ctx.lineTo(x + 36, 0);
+    ctx.moveTo(offset, size);
+    ctx.lineTo(offset + stripeW, size);
+    ctx.lineTo(offset + stripeW + size, 0);
+    ctx.lineTo(offset + size, 0);
     ctx.closePath();
     ctx.fill();
   }
 
-  // Grime & crisp ink border line
-  ctx.strokeStyle = '#0e1218';
-  ctx.lineWidth = 4;
-  ctx.strokeRect(0, 2, 256, 60);
-
+  // Subtle dark grit & edge ink borders
   let seed = 991;
   const rand = () => {
     seed = (seed * 1664525 + 1013904223) >>> 0;
     return seed / 4294967296;
   };
-  for (let i = 0; i < 90; i++) {
-    ctx.fillStyle = `rgba(22, 28, 36, ${0.15 + rand() * 0.28})`;
-    ctx.fillRect(rand() * 256, rand() * 64, 4 + rand() * 14, 2 + rand() * 5);
+  for (let i = 0; i < 65; i++) {
+    ctx.fillStyle = `rgba(18, 24, 32, ${0.14 + rand() * 0.22})`;
+    ctx.fillRect(rand() * size, rand() * size, 3 + rand() * 10, 2 + rand() * 4);
   }
+
+  ctx.strokeStyle = '#0d1218';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(0, 2);
+  ctx.lineTo(size, 2);
+  ctx.moveTo(0, size - 2);
+  ctx.lineTo(size, size - 2);
+  ctx.stroke();
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(16, 1);
+  tex.repeat.set(58, 1);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/**
+ * Hand-inked 90s anime mecha armor panel seam & rivet detail texture for 03 // RAIL WARDEN.
+ */
+export function createMechaArmorTexture(): THREE.CanvasTexture {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = '#e4e8ec';
+  ctx.fillRect(0, 0, size, size);
+
+  // Crisp mechanical panel line borders
+  ctx.strokeStyle = 'rgba(14, 20, 28, 0.85)';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(10, 10, size - 20, size - 20);
+
+  // Diagonal chamfer seam lines
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(10, 74);
+  ctx.lineTo(74, 74);
+  ctx.lineTo(96, 96);
+  ctx.lineTo(size - 10, 96);
+  ctx.moveTo(10, 184);
+  ctx.lineTo(size - 72, 184);
+  ctx.lineTo(size - 50, 206);
+  ctx.lineTo(size - 10, 206);
+  ctx.moveTo(128, 10);
+  ctx.lineTo(128, 96);
+  ctx.stroke();
+
+  // Recessed vent louvers
+  ctx.fillStyle = 'rgba(18, 24, 34, 0.72)';
+  for (let i = 0; i < 4; i++) {
+    ctx.fillRect(32, 114 + i * 13, 56, 6);
+  }
+
+  // Corner bolts / rivets
+  const rivets = [
+    [22, 22],
+    [size - 22, 22],
+    [22, size - 22],
+    [size - 22, size - 22],
+    [116, 22],
+    [140, 22],
+  ];
+  for (const [rx, ry] of rivets) {
+    ctx.beginPath();
+    ctx.arc(rx, ry, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Subtle rain grime streak
+  const grime = ctx.createLinearGradient(0, 0, 0, size);
+  grime.addColorStop(0, 'rgba(255, 255, 255, 0.08)');
+  grime.addColorStop(1, 'rgba(18, 26, 36, 0.18)');
+  ctx.fillStyle = grime;
+  ctx.fillRect(0, 0, size, size);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }

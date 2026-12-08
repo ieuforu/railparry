@@ -99,7 +99,7 @@ export function triggerBossStagger(sim: SimulationState, cb: BossCallbacks): voi
   sim.chromaticTimer = Math.max(sim.chromaticTimer, 0.22);
   cb.spawnSparks(b.x, 2.2, b.z, 26, 'stagger', 11);
   cb.pushAudio('stagger_break', 1);
-  cb.pushComms('OP: STAGGER BREAK — CLOSE IN', 90, 4.2);
+  cb.pushComms('OP: STAGGER BREAK', 90, 4.2);
 }
 
 function getCannonOrigin(sim: SimulationState): { x: number; z: number } {
@@ -159,7 +159,7 @@ function pickNextAttack(sim: SimulationState, cb: BossCallbacks): void {
     cb.pushAudio('phase_two', 1);
     cb.addCameraShake(0.9);
     cb.spawnSparks(b.x, 2.5, b.z, 30, 'electric', 13);
-    cb.pushComms('OP: PHASE 02 — OVERDRIVE', 80, 2.8);
+    cb.pushComms('OP: PHASE 02 OVERDRIVE', 80, 2.8);
     return;
   }
 
@@ -195,7 +195,7 @@ function pickNextAttack(sim: SimulationState, cb: BossCallbacks): void {
       sim.laser.width = 0.68;
       sim.laser.hittingWater = false;
       cb.pushAudio('laser_charge', 1);
-      cb.pushComms('OP: AMBER BEAM — WATCH WATER', 72, 3.2);
+      cb.pushComms('OP: AMBER BEAM — EVADE', 72, 3.2);
       break;
     }
     case 'telegraph_spiral':
@@ -208,7 +208,7 @@ function pickNextAttack(sim: SimulationState, cb: BossCallbacks): void {
       b.leapStartZ = b.z;
       b.leapTargetX = Math.max(-10.5, Math.min(10.5, sim.player.x));
       b.leapTargetZ = Math.max(-4.2, Math.min(4.2, sim.player.z));
-      cb.pushComms('OP: IMPACT INBOUND — DASH', 70, 2.8);
+      cb.pushComms('OP: IMPACT — DASH OUT', 70, 2.8);
       break;
     default:
       transitionBossState(sim, 'idle', 0.7);
@@ -567,7 +567,7 @@ export function updateBossAI(sim: SimulationState, dt: number, cb: BossCallbacks
         b.staggerPunishTaken >= BOSS_CONSTANTS.staggerPunishCap
       ) {
         transitionBossState(sim, 'stagger_recover', 0.75);
-        cb.pushComms('OP: BOSS RECOVERING — FALL BACK', 75, 2.5);
+        cb.pushComms('OP: BOSS RECOVERING', 75, 2.5);
       }
       break;
     }
@@ -643,6 +643,6 @@ export function updateCommuterTrain(sim: SimulationState, dt: number, cb: BossCa
     train.warning = true;
     train.warningTimer = BOSS_CONSTANTS.trainWarningDuration;
     cb.pushAudio('train_warning', 1);
-    cb.pushComms('OP: TRAIN INBOUND — STAY CENTER', 92, 3.6);
+    cb.pushComms('OP: TRAIN INBOUND', 92, 3.6);
   }
 }

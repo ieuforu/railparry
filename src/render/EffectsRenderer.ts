@@ -34,39 +34,39 @@ export function createEffectsSystem(scene: THREE.Scene): EffectsSystem {
   const dirVec = new THREE.Vector3();
   const colorTmp = new THREE.Color();
 
-  // 1. Boss Vermilion Bullets: white-hot core + glowing red-orange aura + tapered teardrop tail!
+  // 1. Boss Vermilion Bullets: crisp cream-white core + glowing vermilion halo + tapered teardrop tail
   const orbCoreMat = new THREE.MeshBasicMaterial({
-    color: new THREE.Color(2.5, 2.35, 1.85),
+    color: new THREE.Color(1.65, 1.48, 1.12),
   });
   const orbHaloMat = new THREE.MeshBasicMaterial({
-    color: new THREE.Color(2.35, 0.42, 0.16),
+    color: new THREE.Color(1.55, 0.28, 0.12),
+    transparent: true,
+    opacity: 0.54,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const orbTailMat = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(1.48, 0.36, 0.14),
     transparent: true,
     opacity: 0.72,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   });
-  const orbTailMat = new THREE.MeshBasicMaterial({
-    color: new THREE.Color(2.15, 0.52, 0.18),
-    transparent: true,
-    opacity: 0.85,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-  });
 
   const bossOrbCore = new THREE.InstancedMesh(
-    new THREE.SphereGeometry(0.22, 8, 8),
+    new THREE.SphereGeometry(0.19, 8, 8),
     orbCoreMat,
     MAX_BOSS_BULLETS,
   );
   const bossOrbHalo = new THREE.InstancedMesh(
-    new THREE.SphereGeometry(0.42, 8, 8),
+    new THREE.SphereGeometry(0.36, 8, 8),
     orbHaloMat,
     MAX_BOSS_BULLETS,
   );
-  const tailGeo = new THREE.ConeGeometry(0.24, 1.45, 7, 1, true);
+  const tailGeo = new THREE.ConeGeometry(0.2, 1.32, 7, 1, true);
   // Orient cone so tip points along -Y (behind velocity when aligned with +Y)
   tailGeo.rotateX(Math.PI);
-  tailGeo.translate(0, -0.72, 0);
+  tailGeo.translate(0, -0.66, 0);
   const bossOrbTail = new THREE.InstancedMesh(tailGeo, orbTailMat, MAX_BOSS_BULLETS);
 
   for (const m of [bossOrbCore, bossOrbHalo, bossOrbTail]) {
@@ -76,20 +76,20 @@ export function createEffectsSystem(scene: THREE.Scene): EffectsSystem {
     scene.add(m);
   }
 
-  // 2. Reflected Electric Cyan-White Counter-Bolts!
+  // 2. Reflected Electric Cyan-White Counter-Bolts (sleek razor-sharp anime energy lances)
   const boltCoreMat = new THREE.MeshBasicMaterial({
-    color: new THREE.Color(2.9, 3.0, 3.2),
+    color: new THREE.Color(1.55, 1.72, 1.88),
   });
   const boltAuraMat = new THREE.MeshBasicMaterial({
-    color: new THREE.Color(0.38, 1.95, 2.75),
+    color: new THREE.Color(0.22, 1.18, 1.62),
     transparent: true,
-    opacity: 0.75,
+    opacity: 0.48,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   });
 
-  const boltCoreGeo = new THREE.CylinderGeometry(0.08, 0.14, 2.5, 6);
-  const boltAuraGeo = new THREE.CylinderGeometry(0.18, 0.34, 3.2, 6);
+  const boltCoreGeo = new THREE.CylinderGeometry(0.045, 0.075, 2.2, 6);
+  const boltAuraGeo = new THREE.CylinderGeometry(0.095, 0.16, 2.65, 6);
   const reflectedCore = new THREE.InstancedMesh(boltCoreGeo, boltCoreMat, MAX_REFLECTED_BOLTS);
   const reflectedAura = new THREE.InstancedMesh(boltAuraGeo, boltAuraMat, MAX_REFLECTED_BOLTS);
 
@@ -100,12 +100,12 @@ export function createEffectsSystem(scene: THREE.Scene): EffectsSystem {
     scene.add(m);
   }
 
-  // 3. Impact / Parry / Electric Sparks (per-instance HDR color)
-  const sparkGeo = new THREE.BoxGeometry(0.08, 0.52, 0.08);
+  // 3. Impact / Parry / Electric Sparks (crisp thin shards, balanced HDR)
+  const sparkGeo = new THREE.BoxGeometry(0.045, 0.34, 0.045);
   const sparkMat = new THREE.MeshBasicMaterial({
     color: '#ffffff',
     transparent: true,
-    opacity: 0.95,
+    opacity: 0.85,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   });
@@ -154,7 +154,7 @@ export function createEffectsSystem(scene: THREE.Scene): EffectsSystem {
   const shockwavePool: Array<{ mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial }> = [];
   for (let i = 0; i < MAX_SHOCKWAVES; i++) {
     const mat = new THREE.MeshBasicMaterial({
-      color: new THREE.Color(2.4, 0.52, 0.26),
+      color: new THREE.Color(1.55, 0.38, 0.2),
       transparent: true,
       opacity: 0,
       side: THREE.DoubleSide,
@@ -203,15 +203,15 @@ export function createEffectsSystem(scene: THREE.Scene): EffectsSystem {
         bossCount += 1;
       } else {
         if (boltCount >= MAX_REFLECTED_BOLTS) continue;
-        const powerScale = 1 + Math.min(0.55, p.parryPower * 0.05);
+        const powerScale = 1 + Math.min(0.28, p.parryPower * 0.03);
 
         dummy.position.set(p.x, fy, p.z);
         dummy.quaternion.setFromUnitVectors(upVec, dirVec);
-        dummy.scale.set(powerScale, 1.15 * powerScale, powerScale);
+        dummy.scale.set(powerScale, 1.05 * powerScale, powerScale);
         dummy.updateMatrix();
         reflectedCore.setMatrixAt(boltCount, dummy.matrix);
 
-        dummy.scale.set(powerScale * 1.2, 1.3 * powerScale, powerScale * 1.2);
+        dummy.scale.set(powerScale * 1.1, 1.15 * powerScale, powerScale * 1.1);
         dummy.updateMatrix();
         reflectedAura.setMatrixAt(boltCount, dummy.matrix);
 
@@ -248,22 +248,22 @@ export function createEffectsSystem(scene: THREE.Scene): EffectsSystem {
 
       switch (sp.kind) {
         case 'parry':
-          colorTmp.setRGB(1.3, 2.5, 3.0);
+          colorTmp.setRGB(0.85, 1.45, 1.65);
           break;
         case 'electric':
-          colorTmp.setRGB(2.6, 2.0, 0.55);
+          colorTmp.setRGB(1.55, 1.22, 0.38);
           break;
         case 'stagger':
-          colorTmp.setRGB(2.8, 2.25, 0.75);
+          colorTmp.setRGB(1.65, 1.32, 0.45);
           break;
         case 'laser':
-          colorTmp.setRGB(2.6, 1.3, 0.25);
+          colorTmp.setRGB(1.55, 0.85, 0.22);
           break;
         case 'train':
-          colorTmp.setRGB(2.5, 1.4, 0.45);
+          colorTmp.setRGB(1.5, 0.92, 0.35);
           break;
         default:
-          colorTmp.setRGB(2.5, 2.2, 1.5);
+          colorTmp.setRGB(1.45, 1.32, 0.95);
           break;
       }
       sparksMesh.setColorAt(sparkCount, colorTmp);

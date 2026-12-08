@@ -164,7 +164,7 @@ export function createInitialSimulation(mode: SimulationState['mode'] = 'title')
     parryRings: [],
     sparks: [],
     comms: {
-      text: 'OP: AQUEDUCT SECTOR 03 // STANDBY',
+      text: 'OP: SECTOR 03 STANDBY',
       priority: 10,
       ttl: 999,
       id: 1,
@@ -188,7 +188,7 @@ export function createInitialSimulation(mode: SimulationState['mode'] = 'title')
 export function startNewRun(sim: SimulationState): void {
   const fresh = createInitialSimulation('playing');
   Object.assign(sim, fresh);
-  pushComms(sim, 'OP: ENGAGE 03 // RAIL WARDEN', 50, 3.4);
+  pushComms(sim, 'OP: ENGAGE RAIL WARDEN', 50, 3.4);
 }
 
 function allocId(sim: SimulationState): number {
@@ -369,10 +369,10 @@ export function damagePlayer(
   pushAudio(sim, 'player_hit', 1);
 
   if (reason === 'water') {
-    pushComms(sim, 'OP: WATER IS LIVE — GET TO DECK', 84, 3.2);
+    pushComms(sim, 'OP: WATER IS LIVE', 88, 3.2);
   } else if (p.hp === 1 && !sim.hintedLowHp) {
     sim.hintedLowHp = true;
-    pushComms(sim, 'OP: CRITICAL INTEGRITY — HOLD LINE', 88, 3.8);
+    pushComms(sim, 'OP: CRITICAL — HOLD', 88, 3.8);
   }
 
   if (p.hp <= 0) {
@@ -385,7 +385,7 @@ export function damagePlayer(
       sim.stats.damageTaken,
     );
     pushAudio(sim, 'defeat', 1);
-    pushComms(sim, 'OP: SIGNAL LOST // PRESS R', 100, 999);
+    pushComms(sim, 'OP: SIGNAL LOST', 100, 999);
   }
   return true;
 }
@@ -475,7 +475,7 @@ function executeParryDeflection(sim: SimulationState): number {
     }
 
     triggerHitstop(sim, PARRY_HITSTOP_SEC);
-    sim.chromaticTimer = Math.max(sim.chromaticTimer, 0.16);
+    sim.chromaticTimer = Math.max(sim.chromaticTimer, 0.11);
     const dirX = b.x - p.x;
     const dirZ = b.z - p.z;
     addCameraShake(sim, Math.min(0.62, 0.34 + reflectedCount * 0.06), dirX, dirZ);
@@ -750,9 +750,17 @@ function updateProjectilesAndHazards(sim: SimulationState, dt: number): void {
   const p = sim.player;
   const b = sim.boss;
 
-  // Projectiles
+  // Projectiles: iterate defensively because damageBoss() can clear/shrink sim.projectiles
+  // on Stagger Break or Boss Defeat mid-loop!
   for (let i = sim.projectiles.length - 1; i >= 0; i--) {
+    if (sim.mode !== 'playing') break;
+    if (i >= sim.projectiles.length) {
+      i = sim.projectiles.length - 1;
+      if (i < 0) break;
+    }
     const proj = sim.projectiles[i];
+    if (!proj) continue;
+
     proj.age += dt;
     proj.x += proj.vx * dt;
     proj.z += proj.vz * dt;
@@ -793,8 +801,9 @@ function updateProjectilesAndHazards(sim: SimulationState, dt: number): void {
           continue;
         }
         if (p.invulnTimer <= 0) {
-          damagePlayer(sim, proj.x, proj.z, 'projectile');
           sim.projectiles.splice(i, 1);
+          damagePlayer(sim, proj.x, proj.z, 'projectile');
+          if (sim.mode !== 'playing') break;
           continue;
         }
       }
@@ -803,15 +812,20 @@ function updateProjectilesAndHazards(sim: SimulationState, dt: number): void {
       if (b.state !== 'defeated' && b.y < 3.5) {
         const dist = Math.hypot(proj.x - b.x, proj.z - b.z);
         if (dist <= proj.radius + b.radius) {
+          // Remove bolt BEFORE damageBoss so Stagger Break / Boss Defeat array mutations stay safe
+          sim.projectiles.splice(i, 1);
           damageBoss(sim, proj.damage, proj.staggerDamage, proj.x, proj.z, false);
           pushAudio(sim, 'boss_bolt_hit', 1.0 + proj.parryPower * 0.04);
           addCameraShake(sim, 0.22, proj.vx, proj.vz);
-          sim.projectiles.splice(i, 1);
+          if (sim.mode !== 'playing') break;
+          i = Math.min(i, sim.projectiles.length);
           continue;
         }
       }
     }
   }
+
+  if (sim.mode !== 'playing') return;
 
   // Sweeping amber laser vs Player
   if (sim.laser.active) {
@@ -825,12 +839,15 @@ function updateProjectilesAndHazards(sim: SimulationState, dt: number): void {
     );
     if (seg.dist <= sim.laser.width * 0.55 + PLAYER_CONSTANTS.radius * 0.8) {
       damagePlayer(sim, seg.closestX, seg.closestZ, 'laser');
+      if (sim.mode !== 'playing') return;
     }
   }
 
   // Expanding shockwave rings vs Player
   for (let i = sim.shockwaves.length - 1; i >= 0; i--) {
+    if (sim.mode !== 'playing') break;
     const sw = sim.shockwaves[i];
+    if (!sw) continue;
     sw.radius += sw.speed * dt;
     if (!sw.hitPlayer) {
       const dist = Math.hypot(p.x - sw.x, p.z - sw.z);
@@ -838,6 +855,7 @@ function updateProjectilesAndHazards(sim: SimulationState, dt: number): void {
         if (p.invulnTimer <= 0) {
           sw.hitPlayer = true;
           damagePlayer(sim, sw.x, sw.z, 'shockwave');
+          if (sim.mode !== 'playing') break;
         }
       }
     }

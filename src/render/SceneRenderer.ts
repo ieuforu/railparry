@@ -32,20 +32,19 @@ export function createSceneRenderer(canvas: HTMLCanvasElement): SceneRendererHan
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   const scene = new THREE.Scene();
-  // Deep rainy midnight-slate atmosphere matching the aqueduct backdrop
-  scene.background = new THREE.Color('#131b24');
-  scene.fog = new THREE.Fog('#131b24', 38, 78);
+  // Lifted rainy midnight-slate atmosphere so background viaduct pillars & rail ties remain crisp
+  scene.background = new THREE.Color('#1c2633');
+  scene.fog = new THREE.Fog('#1c2633', 42, 86);
 
-  // High-angle narrow-FOV isometric-style camera angled so the concrete deck runs
-  // diagonally from bottom-left (player) toward upper-right (boss), matching the reference art!
+  // Hero-angle narrow-FOV isometric-style camera framing bottom-left protagonist & upper-right boss
   const camera = new THREE.PerspectiveCamera(
-    33,
+    34,
     Math.max(1, window.innerWidth) / Math.max(1, window.innerHeight),
     0.5,
     120,
   );
-  const camOffset = new THREE.Vector3(-14.5, 22.8, 19.8);
-  const camTarget = new THREE.Vector3(0.2, 0.6, 0.0);
+  const camOffset = new THREE.Vector3(-14.8, 19.2, 20.6);
+  const camTarget = new THREE.Vector3(0.4, 1.0, 0.0);
   camera.position.copy(camTarget).add(camOffset);
   camera.lookAt(camTarget);
 
@@ -109,21 +108,21 @@ export function createSceneRenderer(canvas: HTMLCanvasElement): SceneRendererHan
   };
 
   const render = (sim: SimulationState, dt: number) => {
-    // Update dynamic combat point-light uniform on all cel materials
+    // Update dynamic combat point-light uniform on all cel materials (subtle so cel bands stay crisp)
     if (sim.player.parrySuccessFlash > 0) {
       SHARED_CEL_LIGHTING.uDynamicLightPos.value.set(sim.player.x, 1.4, sim.player.z);
-      SHARED_CEL_LIGHTING.uDynamicLightColor.value.set('#74f0ff');
+      SHARED_CEL_LIGHTING.uDynamicLightColor.value.set('#5fd8ee');
       SHARED_CEL_LIGHTING.uDynamicLightIntensity.value =
-        Math.min(1, sim.player.parrySuccessFlash * 4.5) * 0.95;
+        Math.min(1, sim.player.parrySuccessFlash * 4.0) * 0.42;
     } else if (sim.laser.active) {
       SHARED_CEL_LIGHTING.uDynamicLightPos.value.set(sim.laser.impactX, 1.1, sim.laser.impactZ);
-      SHARED_CEL_LIGHTING.uDynamicLightColor.value.set('#ffb840');
-      SHARED_CEL_LIGHTING.uDynamicLightIntensity.value = 0.85;
+      SHARED_CEL_LIGHTING.uDynamicLightColor.value.set('#f5a638');
+      SHARED_CEL_LIGHTING.uDynamicLightIntensity.value = 0.45;
     } else if (sim.waterLiveTimer > 0) {
       SHARED_CEL_LIGHTING.uDynamicLightPos.value.set(sim.boss.x * 0.4, 0.8, 5.2);
-      SHARED_CEL_LIGHTING.uDynamicLightColor.value.set('#46c8ff');
+      SHARED_CEL_LIGHTING.uDynamicLightColor.value.set('#3ca8d8');
       SHARED_CEL_LIGHTING.uDynamicLightIntensity.value =
-        0.35 + 0.15 * Math.sin(sim.time * 12);
+        0.18 + 0.08 * Math.sin(sim.time * 12);
     } else {
       SHARED_CEL_LIGHTING.uDynamicLightIntensity.value *= 0.86;
     }
@@ -174,7 +173,7 @@ export function createSceneRenderer(canvas: HTMLCanvasElement): SceneRendererHan
     );
     camera.lookAt(camTarget.x + shakeX * 0.3, camTarget.y, camTarget.z + shakeZ * 0.3);
 
-    const chromaticStrength = Math.min(1, sim.chromaticTimer / 0.16);
+    const chromaticStrength = Math.min(1, sim.chromaticTimer / 0.11);
     post.render(sim.time, chromaticStrength);
   };
 

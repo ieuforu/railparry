@@ -227,4 +227,78 @@ describe('RailParry core 60Hz simulation', () => {
     expect(sim.boss.hp).toBe(BOSS_CONSTANTS.maxHp);
     expect(sim.stats.totalParries).toBe(0);
   });
+
+  it('safely handles multi-orb projectile array mutation during Stagger Break and Boss Defeat without crashing', () => {
+    // Regression test for crash in updateProjectilesAndHazards when damageBoss shrinks sim.projectiles mid-loop
+    const sim = createInitialSimulation('playing');
+    sim.boss.x = 6;
+    sim.boss.z = 0;
+    sim.boss.stagger = BOSS_CONSTANTS.maxStagger - 5;
+
+    // Seed 6 boss orbs + 3 reflected bolts hitting simultaneously (bolt sits at tail index)
+    for (let i = 0; i < 6; i++) {
+      sim.projectiles.push({
+        id: 500 + i,
+        owner: 'boss',
+        x: -3 + i * 0.5,
+        z: 1.5,
+        vx: -10,
+        vz: 0,
+        radius: 0.34,
+        parryable: true,
+        damage: 1,
+        staggerDamage: 0,
+        age: 0,
+        maxAge: 4,
+        parryPower: 0,
+      });
+    }
+    for (let i = 0; i < 3; i++) {
+      sim.projectiles.push({
+        id: 600 + i,
+        owner: 'reflected',
+        x: 5.2,
+        z: 0,
+        vx: 34,
+        vz: 0,
+        radius: 0.42,
+        parryable: false,
+        damage: 26,
+        staggerDamage: 14,
+        age: 0,
+        maxAge: 2,
+        parryPower: 4,
+      });
+    }
+
+    expect(() => stepSimulation(sim, neutralInput(), SIM_FIXED_DT)).not.toThrow();
+    expect(sim.boss.state).toBe('staggered');
+    expect(sim.projectiles.filter((p) => p.owner === 'boss')).toHaveLength(0);
+
+    // Now test Boss Defeat with multiple projectiles in flight simultaneously
+    sim.hitstopTimer = 0;
+    sim.boss.hp = 20;
+    for (let i = 0; i < 5; i++) {
+      sim.projectiles.push({
+        id: 700 + i,
+        owner: 'reflected',
+        x: 5.2,
+        z: 0,
+        vx: 34,
+        vz: 0,
+        radius: 0.42,
+        parryable: false,
+        damage: 30,
+        staggerDamage: 14,
+        age: 0,
+        maxAge: 2,
+        parryPower: 5,
+      });
+    }
+
+    expect(() => stepSimulation(sim, neutralInput(), SIM_FIXED_DT)).not.toThrow();
+    expect(sim.mode).toBe('victory');
+    expect(sim.boss.hp).toBe(0);
+    expect(sim.projectiles).toHaveLength(0);
+  });
 });
