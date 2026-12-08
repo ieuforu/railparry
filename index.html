@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>RAILPARRY // 03 RAIL WARDEN</title>
+    <link rel="stylesheet" href="/src/styles/main.css" />
+  </head>
+  <body>
+    <main id="viewport-root" class="viewport-root">
+      <canvas id="game-canvas" class="game-canvas" aria-label="RailParry 3D combat arena"></canvas>
+
+      <!-- Minimal Crisp 90s Anime HUD -->
+      <div id="hud" class="hud" hidden>
+        <!-- Top-Center Boss HP & Stagger -->
+        <header class="boss-hud" aria-label="Boss status">
+          <div class="boss-header-row">
+            <span class="boss-name" id="boss-name">03 // RAIL WARDEN</span>
+            <span class="boss-phase-tag" id="boss-phase-tag" hidden>PHASE 02</span>
+          </div>
+          <div class="boss-hp-track" role="progressbar" aria-label="Boss health" aria-valuemin="0" aria-valuemax="1200" aria-valuenow="1200" id="boss-hp-track">
+            <div class="boss-hp-trail" id="boss-hp-trail"></div>
+            <div class="boss-hp-fill" id="boss-hp-fill"></div>
+          </div>
+          <div class="stagger-row">
+            <span class="stagger-label" id="stagger-label">STAGGER</span>
+            <div class="stagger-track" role="progressbar" aria-label="Boss stagger" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="stagger-track">
+              <div class="stagger-fill" id="stagger-fill"></div>
+            </div>
+          </div>
+        </header>
+
+        <!-- Bottom-Left Player Diamonds, Stamina & Parry Counter -->
+        <section class="player-hud" aria-label="Player status">
+          <div class="hp-diamonds" id="hp-diamonds" aria-label="Health pips">
+            <svg class="hp-diamond is-filled" viewBox="0 0 28 42" width="24" height="36" aria-hidden="true">
+              <polygon class="diamond-outer" points="14,2 26,21 14,40 2,21" />
+              <polygon class="diamond-inner" points="14,6 22,21 14,36 6,21" />
+            </svg>
+            <svg class="hp-diamond is-filled" viewBox="0 0 28 42" width="24" height="36" aria-hidden="true">
+              <polygon class="diamond-outer" points="14,2 26,21 14,40 2,21" />
+              <polygon class="diamond-inner" points="14,6 22,21 14,36 6,21" />
+            </svg>
+            <svg class="hp-diamond is-filled" viewBox="0 0 28 42" width="24" height="36" aria-hidden="true">
+              <polygon class="diamond-outer" points="14,2 26,21 14,40 2,21" />
+              <polygon class="diamond-inner" points="14,6 22,21 14,36 6,21" />
+            </svg>
+          </div>
+
+          <div class="stamina-parry-row">
+            <div class="stamina-track" role="progressbar" aria-label="Stamina" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" id="stamina-track">
+              <div class="stamina-fill" id="stamina-fill"></div>
+            </div>
+            <div class="parry-counter" id="parry-counter" aria-live="polite">
+              <span class="parry-label">PARRY</span>
+              <span class="parry-val" id="parry-val">x0</span>
+            </div>
+          </div>
+
+          <div class="micro-controls">
+            <span>RMB / SPACE: PARRY</span>
+            <span>LMB: SLASH</span>
+            <span>SHIFT: DASH</span>
+            <button type="button" class="micro-btn" id="hud-mute-btn" title="Toggle audio (M)">SFX: ON</button>
+          </div>
+        </section>
+
+        <!-- Bottom-Right Monochrome Green CRT Radio Comms Monitor -->
+        <aside class="crt-comms" aria-label="Operator radio comms">
+          <div class="crt-bezel">
+            <div class="crt-screen">
+              <div class="crt-scanlines" aria-hidden="true"></div>
+              <div class="crt-topbar">
+                <span class="crt-signal">CH-03 // LIVE</span>
+                <span class="crt-led" id="crt-led"></span>
+              </div>
+              <svg class="crt-operator" viewBox="0 0 120 82" aria-hidden="true">
+                <!-- Stylized 90s anime operator silhouette with headset & boom mic -->
+                <path class="op-silhouette" d="M24,82 C26,64 40,58 60,58 C80,58 94,64 96,82 Z" />
+                <ellipse class="op-silhouette" cx="60" cy="34" rx="18" ry="22" />
+                <!-- Headset band & earcups -->
+                <path class="op-gear" d="M39,34 C39,14 48,8 60,8 C72,8 81,14 81,34" fill="none" stroke-width="3.2" />
+                <rect class="op-silhouette" x="35" y="26" width="8" height="17" rx="3" />
+                <rect class="op-silhouette" x="77" y="26" width="8" height="17" rx="3" />
+                <!-- Boom mic -->
+                <path class="op-gear" d="M80,38 Q76,47 64,46" fill="none" stroke-width="2.2" />
+                <circle class="op-mic" cx="63" cy="46" r="2.6" />
+                <!-- Subtle visor / eye glints -->
+                <rect class="op-eye" x="50" y="30" width="6" height="2.4" rx="1" />
+                <rect class="op-eye" x="64" y="30" width="6" height="2.4" rx="1" />
+              </svg>
+              <div class="crt-caption" id="crt-caption" aria-live="polite">OP: ENGAGE RAIL WARDEN</div>
+            </div>
+            <div class="crt-bezel-footer">
+              <span class="crt-badge">COM-03</span>
+              <span class="crt-dots" aria-hidden="true">● ● ○</span>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <!-- Transparent Title Overlay over Live Rainy Aqueduct -->
+      <section id="title-overlay" class="title-overlay" aria-labelledby="game-title">
+        <div class="title-panel">
+          <div class="title-eyebrow">AQUEDUCT SECTOR 03 // VERTICAL SLICE</div>
+          <h1 id="game-title" class="game-title">RAILPARRY</h1>
+          <p class="title-tagline">
+            Deflect vermilion volleys into cyan counter-bolts. Shatter <strong>03 // RAIL WARDEN</strong>.
+          </p>
+
+          <div class="title-actions">
+            <button type="button" id="start-btn" class="primary-btn" autofocus>
+              ENGAGE BOSS <kbd>ENTER</kbd>
+            </button>
+            <button type="button" id="title-mute-btn" class="ghost-btn">
+              AUDIO: ON <kbd>M</kbd>
+            </button>
+          </div>
+
+          <ul class="controls-strip" aria-label="Controls">
+            <li><kbd>WASD</kbd> Move</li>
+            <li><kbd>MOUSE</kbd> Aim</li>
+            <li class="accent-key"><kbd>RMB</kbd> / <kbd>SPACE</kbd> / <kbd>J</kbd> Parry</li>
+            <li><kbd>LMB</kbd> Katana Combo</li>
+            <li><kbd>SHIFT</kbd> Dash</li>
+            <li><kbd>R</kbd> Rematch</li>
+            <li><kbd>ESC</kbd> Pause</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- Native Modal Pause Dialog -->
+      <dialog id="pause-dialog" class="game-dialog" aria-labelledby="pause-title">
+        <div class="dialog-frame">
+          <div class="dialog-eyebrow">SYSTEM PAUSED // SECTOR 03</div>
+          <h1 id="pause-title" class="dialog-title">STAND BY</h1>
+          <div class="dialog-controls-ref">
+            <div><kbd>WASD</kbd> Move · <kbd>SHIFT</kbd> Dash i-frames</div>
+            <div><kbd>RMB / SPACE / J</kbd> Parry Red Orbs · <kbd>LMB</kbd> Katana Slash</div>
+            <div><kbd>R</kbd> Instant Rematch · <kbd>M</kbd> Mute Audio</div>
+          </div>
+          <form method="dialog" class="dialog-actions">
+            <button value="resume" class="primary-btn" autofocus>RESUME <kbd>ESC</kbd></button>
+            <button value="rematch" class="ghost-btn">REMATCH <kbd>R</kbd></button>
+            <button value="mute" class="ghost-btn" id="pause-mute-btn">AUDIO: ON</button>
+            <button value="title" class="ghost-btn">TITLE</button>
+          </form>
+        </div>
+      </dialog>
+
+      <!-- Native Modal Victory / Defeat Summary Dialog -->
+      <dialog id="result-dialog" class="game-dialog" aria-labelledby="result-title">
+        <div class="dialog-frame">
+          <div class="dialog-eyebrow" id="result-eyebrow">OPERATION COMPLETE</div>
+          <div class="result-header">
+            <h1 id="result-title" class="dialog-title">TARGET NEUTRALIZED</h1>
+            <div class="rank-badge" id="result-rank" aria-label="Rank">S</div>
+          </div>
+
+          <dl class="stats-grid">
+            <div class="stat-item">
+              <dt>CLEAR TIME</dt>
+              <dd id="stat-time">00:00.0</dd>
+            </div>
+            <div class="stat-item">
+              <dt>PARRIES LANDED</dt>
+              <dd id="stat-parries">0</dd>
+            </div>
+            <div class="stat-item">
+              <dt>MAX STREAK</dt>
+              <dd id="stat-streak">x0</dd>
+            </div>
+            <div class="stat-item">
+              <dt>STAGGER BREAKS</dt>
+              <dd id="stat-staggers">0</dd>
+            </div>
+            <div class="stat-item">
+              <dt>HITS TAKEN</dt>
+              <dd id="stat-hits">0</dd>
+            </div>
+            <div class="stat-item">
+              <dt>BOSS REMAINING</dt>
+              <dd id="stat-boss-hp">0%</dd>
+            </div>
+          </dl>
+
+          <form method="dialog" class="dialog-actions">
+            <button value="rematch" class="primary-btn" autofocus>REMATCH <kbd>R</kbd></button>
+            <button value="title" class="ghost-btn">TITLE SCREEN</button>
+          </form>
+        </div>
+      </dialog>
+    </main>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
