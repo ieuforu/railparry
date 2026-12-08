@@ -101,6 +101,7 @@ export class TouchControls {
     this.rotateDismissBtn = document.getElementById('rotate-dismiss-btn') as HTMLButtonElement;
 
     this.initTouchDetection();
+    this.initGlobalTouchGuards();
     this.bindThumbstick();
     this.bindActionButtons();
     this.bindUtilityButtons();
@@ -181,6 +182,53 @@ export class TouchControls {
       },
       { passive: true },
     );
+  }
+
+  /**
+   * Prevents iOS Safari / mobile browsers from triggering native text selection,
+   * Copy/Look Up callout popups, context menus, drag ghosts, pinch-zoom gestures,
+   * or rubber-band scrolling while holding/dragging game controls.
+   */
+  private initGlobalTouchGuards(): void {
+    const prevent = (e: Event) => {
+      e.preventDefault();
+    };
+
+    document.addEventListener('selectstart', prevent);
+    document.addEventListener('contextmenu', prevent);
+    document.addEventListener('dragstart', prevent);
+    document.addEventListener('gesturestart', prevent, { passive: false });
+    document.addEventListener('gesturechange', prevent, { passive: false });
+    document.addEventListener('gestureend', prevent, { passive: false });
+    document.addEventListener('touchmove', prevent, { passive: false });
+
+    document.addEventListener('selectionchange', () => {
+      const sel = window.getSelection();
+      if (sel && !sel.isCollapsed) {
+        sel.removeAllRanges();
+      }
+    });
+
+    // Non-passive touchstart ONLY on hold-driven game surfaces (canvas + stick + combat pads).
+    // Menu/utility buttons intentionally keep default touchstart so synthesized click works reliably on iOS Safari.
+    const holdSurfaces: Array<HTMLElement | null> = [
+      document.getElementById('game-canvas'),
+      this.stickZone,
+      this.parryBtn,
+      this.slashBtn,
+      this.dashBtn,
+    ];
+    for (const el of holdSurfaces) {
+      el?.addEventListener(
+        'touchstart',
+        (e) => {
+          e.preventDefault();
+          this.callbacks.onUnlockAudio();
+          this.enableTouchMode();
+        },
+        { passive: false },
+      );
+    }
   }
 
   private bindThumbstick(): void {

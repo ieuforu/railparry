@@ -148,8 +148,7 @@ window.addEventListener('keyup', (e) => {
 });
 
 window.addEventListener('blur', () => {
-  heldKeys.clear();
-  touchControls.resetAllTouches();
+  clearTransientInputs();
 });
 
 // Mouse aim + Left-Click Katana Slash + Right-Click Parry (desktop fine pointers)
@@ -279,6 +278,7 @@ document.addEventListener('visibilitychange', () => {
     startLoop();
   } else {
     stopLoop();
+    clearTransientInputs();
     if (sim.mode === 'playing') {
       sim.mode = 'paused';
       hud.update(sim, 0);
@@ -315,6 +315,7 @@ viewportRoot.addEventListener('contentvisibilityautostatechange', (event) => {
     waterLiveTimer: sim.waterLiveTimer,
     comms: sim.comms.text,
     touchActive: touchControls.isTouchActive(),
+    stickMove: touchControls.getMoveVector(),
     muted: audio.isMuted(),
   }),
 };
