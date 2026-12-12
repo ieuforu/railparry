@@ -646,12 +646,9 @@ function updatePlayer(sim: SimulationState, input: InputState, dt: number): void
   }
 
   // Active Parry window continues scanning for incoming orbs!
+  // Timer decay & whiff recovery run after projectile stepping so final-tick hits still parry.
   if (p.parryActiveTimer > 0) {
-    p.parryActiveTimer = Math.max(0, p.parryActiveTimer - dt);
     executeParryDeflection(sim);
-    if (p.parryActiveTimer <= 0 && !p.parryHitThisWindow) {
-      p.parryRecoveryTimer = PARRY_CONSTANTS.whiffRecovery;
-    }
   }
 
   // Active Katana Slash melee hitbox check against Boss
@@ -750,8 +747,9 @@ function updateProjectilesAndHazards(sim: SimulationState, dt: number): void {
   const p = sim.player;
   const b = sim.boss;
 
-  // Projectiles: iterate defensively because damageBoss() can clear/shrink sim.projectiles
-  // on Stagger Break or Boss Defeat mid-loop!
+  // Projectiles: iterate defensively and track stepped IDs because damageBoss() can clear/shrink
+  // sim.projectiles on Stagger Break or Boss Defeat mid-loop without double-stepping survivors!
+  const steppedProjectileIds = new Set<number>();
   for (let i = sim.projectiles.length - 1; i >= 0; i--) {
     if (sim.mode !== 'playing') break;
     if (i >= sim.projectiles.length) {
@@ -759,7 +757,8 @@ function updateProjectilesAndHazards(sim: SimulationState, dt: number): void {
       if (i < 0) break;
     }
     const proj = sim.projectiles[i];
-    if (!proj) continue;
+    if (!proj || steppedProjectileIds.has(proj.id)) continue;
+    steppedProjectileIds.add(proj.id);
 
     proj.age += dt;
     proj.x += proj.vx * dt;
@@ -822,6 +821,16 @@ function updateProjectilesAndHazards(sim: SimulationState, dt: number): void {
           continue;
         }
       }
+    }
+  }
+
+  if (p.parryActiveTimer > 0) {
+    if (sim.mode === 'playing') {
+      executeParryDeflection(sim);
+    }
+    p.parryActiveTimer = Math.max(0, p.parryActiveTimer - dt);
+    if (p.parryActiveTimer <= 0 && !p.parryHitThisWindow) {
+      p.parryRecoveryTimer = PARRY_CONSTANTS.whiffRecovery;
     }
   }
 
@@ -939,6 +948,9 @@ export function stepSimulation(
 
   // Hitstop freezes combat movement & timers while keeping camera shake / chromatic pulse crisp!
   if (sim.hitstopTimer > 0) {
+    if (input.parryPressed) sim.player.parryBufferTimer = PARRY_CONSTANTS.inputBuffer;
+    if (input.slashPressed) sim.player.slashBufferTimer = PLAYER_CONSTANTS.slashBuffer;
+    if (input.dashPressed) sim.player.dashBufferTimer = PLAYER_CONSTANTS.dashBuffer;
     sim.hitstopTimer = Math.max(0, sim.hitstopTimer - dt);
     return;
   }

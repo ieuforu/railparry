@@ -273,10 +273,12 @@ function stopLoop(): void {
 }
 
 document.addEventListener('visibilitychange', () => {
-  isVisible = !document.hidden;
+  isVisible = document.visibilityState === 'visible';
   if (isVisible) {
+    audio.resume();
     startLoop();
   } else {
+    audio.suspend();
     stopLoop();
     clearTransientInputs();
     if (sim.mode === 'playing') {
@@ -291,9 +293,11 @@ viewportRoot.addEventListener('contentvisibilityautostatechange', (event) => {
   const skipped = (event as Event & { skipped?: boolean }).skipped;
   if (skipped) {
     isVisible = false;
+    audio.suspend();
     stopLoop();
-  } else if (!document.hidden) {
+  } else if (document.visibilityState === 'visible') {
     isVisible = true;
+    audio.resume();
     startLoop();
   }
 });

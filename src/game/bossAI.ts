@@ -1,4 +1,4 @@
-import { isPointInWater, resolveArenaCollision } from './arenaLayout';
+import { ARENA_BOUNDS, hitsArenaPillar, isPointInWater, resolveArenaCollision } from './arenaLayout';
 import { normalizeAngle } from './parryLogic';
 import type { BossStateKind, SimulationState } from './types';
 import { STAGGER_HITSTOP_SEC } from './types';
@@ -215,6 +215,37 @@ function pickNextAttack(sim: SimulationState, cb: BossCallbacks): void {
   }
 }
 
+function traceLaserBeam(
+  originX: number,
+  originZ: number,
+  angle: number,
+  maxLength: number,
+): { impactDist: number; hitWater: boolean } {
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  let hitWater = false;
+  let impactDist = maxLength;
+
+  for (let d = 0.4; d <= maxLength + 1e-6; d += 0.2) {
+    const dist = Math.min(d, maxLength);
+    const sx = originX + cos * dist;
+    const sz = originZ + sin * dist;
+    if (hitsArenaPillar(sx, sz, 0.1)) {
+      impactDist = dist;
+      break;
+    }
+    if (isPointInWater(sx, sz)) {
+      hitWater = true;
+    }
+    if (Math.abs(sx) > 15.8 || Math.abs(sz) > ARENA_BOUNDS.waterOuterZ) {
+      impactDist = dist;
+      break;
+    }
+  }
+
+  return { impactDist, hitWater };
+}
+
 export function updateBossAI(sim: SimulationState, dt: number, cb: BossCallbacks): void {
   const b = sim.boss;
   const p = sim.player;
@@ -238,15 +269,19 @@ export function updateBossAI(sim: SimulationState, dt: number, cb: BossCallbacks
     }
   }
 
-  // Smoothly face player unless sweeping laser, staggered, or mid-leap
-  const targetFacing = Math.atan2(p.z - b.z, p.x - b.x);
+  // Smoothly face player (or pre-align to laser startAngle during telegraph_laser)
+  // unless sweeping laser, staggered, or mid-leap
+  const targetFacing =
+    b.state === 'telegraph_laser'
+      ? normalizeAngle(sim.laser.startAngle)
+      : Math.atan2(p.z - b.z, p.x - b.x);
   if (
     b.state !== 'attack_laser' &&
     b.state !== 'staggered' &&
     b.state !== 'attack_leap_air' &&
     b.state !== 'attack_leap_slam'
   ) {
-    const turnRate = b.state === 'telegraph_laser' ? 3.5 : 6.0;
+    const turnRate = b.state === 'telegraph_laser' ? 4.8 : 6.0;
     const diff = normalizeAngle(targetFacing - b.facing);
     b.facing = normalizeAngle(b.facing + Math.sign(diff) * Math.min(Math.abs(diff), turnRate * dt));
   }
@@ -387,8 +422,9 @@ export function updateBossAI(sim: SimulationState, dt: number, cb: BossCallbacks
       sim.laser.originZ = origin.z;
       sim.laser.telegraphing = true;
       sim.laser.active = false;
-      sim.laser.impactX = origin.x + Math.cos(sim.laser.angle) * sim.laser.length;
-      sim.laser.impactZ = origin.z + Math.sin(sim.laser.angle) * sim.laser.length;
+      const trace = traceLaserBeam(origin.x, origin.z, sim.laser.angle, sim.laser.length);
+      sim.laser.impactX = origin.x + Math.cos(sim.laser.angle) * trace.impactDist;
+      sim.laser.impactZ = origin.z + Math.sin(sim.laser.angle) * trace.impactDist;
       if (b.stateTimer >= b.stateDuration) {
         transitionBossState(sim, 'attack_laser', b.phase === 2 ? 1.55 : 1.75);
         sim.laser.telegraphing = false;
@@ -411,24 +447,16 @@ export function updateBossAI(sim: SimulationState, dt: number, cb: BossCallbacks
       const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
       sim.laser.angle =
         sim.laser.startAngle + (sim.laser.endAngle - sim.laser.startAngle) * eased;
-      b.facing = sim.laser.angle;
+      b.facing = normalizeAngle(sim.laser.angle);
 
-      // Trace laser point along floor (intersects water channel to electrify!)
-      let hitWater = false;
-      let impactDist = sim.laser.length;
-      for (let d = 2.5; d <= sim.laser.length; d += 0.85) {
-        const sx = origin.x + Math.cos(sim.laser.angle) * d;
-        const sz = origin.z + Math.sin(sim.laser.angle) * d;
-        if (isPointInWater(sx, sz)) {
-          hitWater = true;
-          impactDist = d;
-          break;
-        }
-        if (Math.abs(sx) > 15.8 || Math.abs(sz) > 10.2) {
-          impactDist = d;
-          break;
-        }
-      }
+      // Trace laser point along floor: solid bollards block the beam, and crossing the shallow
+      // +Z deck puddle electrifies water without truncating impactDist!
+      const { impactDist, hitWater } = traceLaserBeam(
+        origin.x,
+        origin.z,
+        sim.laser.angle,
+        sim.laser.length,
+      );
       sim.laser.impactX = origin.x + Math.cos(sim.laser.angle) * impactDist;
       sim.laser.impactZ = origin.z + Math.sin(sim.laser.angle) * impactDist;
       sim.laser.hittingWater = hitWater;
@@ -443,12 +471,13 @@ export function updateBossAI(sim: SimulationState, dt: number, cb: BossCallbacks
       }
 
       if (sim.tickCount % 3 === 0) {
+        const impactInWater = isPointInWater(sim.laser.impactX, sim.laser.impactZ);
         cb.spawnSparks(
           sim.laser.impactX,
-          hitWater ? -0.1 : 0.15,
+          impactInWater ? -0.1 : 0.15,
           sim.laser.impactZ,
-          hitWater ? 3 : 2,
-          hitWater ? 'electric' : 'laser',
+          impactInWater ? 3 : 2,
+          impactInWater ? 'electric' : 'laser',
           8,
         );
       }

@@ -18,28 +18,47 @@ export class SoundEngine {
   }
 
   public unlock(): void {
-    if (this.unlocked) {
-      if (this.ctx && this.ctx.state === 'suspended') {
-        void this.ctx.resume();
+    if (!this.unlocked) {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return;
+
+      try {
+        this.ctx = new AudioCtx();
+        this.masterGain = this.ctx.createGain();
+        this.masterGain.gain.value = this.muted ? 0 : 0.68;
+        this.masterGain.connect(this.ctx.destination);
+
+        this.noiseBuffer = this.createNoiseBuffer(this.ctx);
+        this.startRainBed(this.ctx);
+        this.unlocked = true;
+      } catch {
+        // Gracefully degrade if audio is restricted
+        return;
       }
-      return;
     }
-    const AudioCtx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
 
-    try {
-      this.ctx = new AudioCtx();
-      this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = this.muted ? 0 : 0.68;
-      this.masterGain.connect(this.ctx.destination);
+    if (this.ctx && this.ctx.state !== 'running') {
+      void this.ctx.resume().catch(() => {
+        // Ignore if browser defers resume until next user gesture
+      });
+    }
+  }
 
-      this.noiseBuffer = this.createNoiseBuffer(this.ctx);
-      this.startRainBed(this.ctx);
-      this.unlocked = true;
-    } catch {
-      // Gracefully degrade if audio is restricted
+  public suspend(): void {
+    if (this.ctx && this.ctx.state === 'running') {
+      void this.ctx.suspend().catch(() => {
+        // Ignore suspend errors
+      });
+    }
+  }
+
+  public resume(): void {
+    if (this.unlocked && this.ctx && this.ctx.state !== 'running') {
+      void this.ctx.resume().catch(() => {
+        // Ignore if browser defers resume until next user gesture
+      });
     }
   }
 

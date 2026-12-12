@@ -200,7 +200,19 @@ export class TouchControls {
     document.addEventListener('gesturestart', prevent, { passive: false });
     document.addEventListener('gesturechange', prevent, { passive: false });
     document.addEventListener('gestureend', prevent, { passive: false });
-    document.addEventListener('touchmove', prevent, { passive: false });
+    document.addEventListener(
+      'touchmove',
+      (e) => {
+        const el =
+          e.target instanceof Element ? e.target : (e.target as Node | null)?.parentElement;
+        const container = el?.closest('.title-panel, .dialog-frame');
+        if (container && container.scrollHeight > container.clientHeight) {
+          return;
+        }
+        e.preventDefault();
+      },
+      { passive: false },
+    );
 
     document.addEventListener('selectionchange', () => {
       const sel = window.getSelection();

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { computeThumbstickVector } from '../../ui/TouchControls';
 import { isPointInWater } from '../arenaLayout';
 import { BOSS_CONSTANTS } from '../bossAI';
-import { computeRunRank } from '../parryLogic';
+import { PARRY_CONSTANTS, computeRunRank, normalizeAngle } from '../parryLogic';
 import {
   PLAYER_CONSTANTS,
   createInitialSimulation,
@@ -320,5 +320,240 @@ describe('RailParry core 60Hz simulation', () => {
     expect(diag.x).toBeCloseTo(Math.SQRT1_2, 4);
     expect(diag.y).toBeCloseTo(-Math.SQRT1_2, 4);
     expect(Math.hypot(diag.knobX, diag.knobY)).toBeCloseTo(42, 4);
+  });
+
+  it('latches parry, slash, and dash inputs pressed during hitstop freeze frames and executes them once hitstop ends', () => {
+    // 1. Parry buffered during hitstop
+    const parrySim = createInitialSimulation('playing');
+    parrySim.player.x = -4;
+    parrySim.player.z = 0;
+    parrySim.hitstopTimer = SIM_FIXED_DT * 2;
+    parrySim.projectiles.push({
+      id: 801,
+      owner: 'boss',
+      x: -2.0,
+      z: 0,
+      vx: -10,
+      vz: 0,
+      radius: 0.34,
+      parryable: true,
+      damage: 1,
+      staggerDamage: 0,
+      age: 0,
+      maxAge: 4,
+      parryPower: 0,
+    });
+
+    // Press parry during active hitstop: combat stays frozen, buffer is latched
+    stepSimulation(parrySim, neutralInput({ parryPressed: true }), SIM_FIXED_DT);
+    expect(parrySim.player.parryBufferTimer).toBeCloseTo(PARRY_CONSTANTS.inputBuffer, 5);
+    expect(parrySim.stats.totalParries).toBe(0);
+
+    // Finish remaining hitstop tick with neutral input, then advance 1 live tick
+    stepSimulation(parrySim, neutralInput(), SIM_FIXED_DT);
+    stepSimulation(parrySim, neutralInput(), SIM_FIXED_DT);
+    expect(parrySim.stats.totalParries).toBe(1);
+    expect(parrySim.projectiles[0].owner).toBe('reflected');
+
+    // 2. Slash buffered during hitstop
+    const slashSim = createInitialSimulation('playing');
+    slashSim.player.x = 3.5;
+    slashSim.player.z = 0;
+    slashSim.boss.x = 6.0;
+    slashSim.boss.z = 0;
+    slashSim.hitstopTimer = SIM_FIXED_DT * 2;
+    const bossHpBefore = slashSim.boss.hp;
+
+    stepSimulation(slashSim, neutralInput({ slashPressed: true, aimX: 6, aimZ: 0 }), SIM_FIXED_DT);
+    expect(slashSim.player.slashBufferTimer).toBeCloseTo(PLAYER_CONSTANTS.slashBuffer, 5);
+    expect(slashSim.boss.hp).toBe(bossHpBefore);
+
+    stepSimulation(slashSim, neutralInput({ aimX: 6, aimZ: 0 }), SIM_FIXED_DT);
+    stepSimulation(slashSim, neutralInput({ aimX: 6, aimZ: 0 }), SIM_FIXED_DT);
+    expect(slashSim.player.slashTimer).toBeGreaterThan(0);
+    expect(slashSim.boss.hp).toBeLessThan(bossHpBefore);
+
+    // 3. Dash buffered during hitstop
+    const dashSim = createInitialSimulation('playing');
+    dashSim.player.x = 0;
+    dashSim.player.z = 0;
+    dashSim.hitstopTimer = SIM_FIXED_DT * 2;
+
+    stepSimulation(dashSim, neutralInput({ dashPressed: true, moveX: 1 }), SIM_FIXED_DT);
+    expect(dashSim.player.dashBufferTimer).toBeCloseTo(PLAYER_CONSTANTS.dashBuffer, 5);
+    expect(dashSim.player.dashTimer).toBe(0);
+
+    stepSimulation(dashSim, neutralInput({ moveX: 1 }), SIM_FIXED_DT);
+    stepSimulation(dashSim, neutralInput({ moveX: 1 }), SIM_FIXED_DT);
+    expect(dashSim.player.dashTimer).toBeGreaterThan(0);
+    expect(dashSim.player.stamina).toBeLessThan(PLAYER_CONSTANTS.maxStamina);
+    expect(dashSim.player.x).toBeGreaterThan(0);
+  });
+
+  it('does not double-step trailing reflected bolts on stagger break and parries orbs on the final active parry tick', () => {
+    const sim = createInitialSimulation('playing');
+    sim.boss.x = 6.0;
+    sim.boss.z = 0;
+    sim.boss.stagger = BOSS_CONSTANTS.maxStagger - 5;
+
+    // Leading boss orbs that triggerBossStagger will filter out mid-loop
+    for (let i = 0; i < 4; i++) {
+      sim.projectiles.push({
+        id: 900 + i,
+        owner: 'boss',
+        x: -4 - i,
+        z: 2,
+        vx: -10,
+        vz: 0,
+        radius: 0.34,
+        parryable: true,
+        damage: 1,
+        staggerDamage: 0,
+        age: 0,
+        maxAge: 4,
+        parryPower: 0,
+      });
+    }
+
+    // Reflected bolt hitting boss to trigger stagger break
+    sim.projectiles.push({
+      id: 910,
+      owner: 'reflected',
+      x: 5.2,
+      z: 0,
+      vx: PARRY_CONSTANTS.reflectedSpeed,
+      vz: 0,
+      radius: PARRY_CONSTANTS.reflectedRadius,
+      parryable: false,
+      damage: 26,
+      staggerDamage: 14,
+      age: 0,
+      maxAge: 2,
+      parryPower: 2,
+    });
+
+    // Trailing reflected bolt at tail index (visited first in backward loop, survives stagger break)
+    sim.projectiles.push({
+      id: 911,
+      owner: 'reflected',
+      x: 0,
+      z: 0,
+      vx: PARRY_CONSTANTS.reflectedSpeed,
+      vz: 0,
+      radius: PARRY_CONSTANTS.reflectedRadius,
+      parryable: false,
+      damage: 26,
+      staggerDamage: 14,
+      age: 0,
+      maxAge: 2,
+      parryPower: 3,
+    });
+
+    stepSimulation(sim, neutralInput(), SIM_FIXED_DT);
+    expect(sim.boss.state).toBe('staggered');
+    expect(sim.projectiles).toHaveLength(1);
+    expect(sim.projectiles[0].id).toBe(911);
+    expect(sim.projectiles[0].age).toBeCloseTo(SIM_FIXED_DT, 6);
+    expect(sim.projectiles[0].x).toBeCloseTo(PARRY_CONSTANTS.reflectedSpeed * SIM_FIXED_DT, 4);
+
+    // Final active tick of parryActiveTimer still parries an orb reaching the player
+    const finalTickSim = createInitialSimulation('playing');
+    finalTickSim.player.x = 0;
+    finalTickSim.player.z = 0;
+    finalTickSim.player.facing = 0;
+    finalTickSim.player.parryActiveTimer = SIM_FIXED_DT * 0.5;
+    finalTickSim.player.parryHitThisWindow = false;
+
+    // Place orb behind player just outside pre-step inner parry ring (2.35 + 0.34 = 2.69)
+    // moving fast enough to hit the player during projectile stepping on this final active tick
+    finalTickSim.projectiles.push({
+      id: 920,
+      owner: 'boss',
+      x: -2.75,
+      z: 0,
+      vx: 2.5 / SIM_FIXED_DT,
+      vz: 0,
+      radius: 0.34,
+      parryable: true,
+      damage: 1,
+      staggerDamage: 0,
+      age: 0,
+      maxAge: 4,
+      parryPower: 0,
+    });
+
+    stepSimulation(finalTickSim, neutralInput(), SIM_FIXED_DT);
+    expect(finalTickSim.player.hp).toBe(PLAYER_CONSTANTS.maxHp);
+    expect(finalTickSim.stats.totalParries).toBe(1);
+    expect(finalTickSim.player.parryRecoveryTimer).toBe(0);
+    expect(finalTickSim.projectiles[0].owner).toBe('reflected');
+  });
+
+  it('blocks sweeping laser behind cover bollards, continues past the shallow +Z deck puddle while electrifying water, and pre-rotates during telegraph', () => {
+    // 1. Cover bollard (sw-bollard at x=-8.6, z=4.35, r=0.95) blocks laser beam
+    const blockedSim = createInitialSimulation('playing');
+    blockedSim.boss.x = 0;
+    blockedSim.boss.z = 3.19; // getLaserOrigin -> (~-1.5, 4.35) when facing Math.PI
+    blockedSim.boss.facing = Math.PI;
+    blockedSim.boss.state = 'attack_laser';
+    blockedSim.boss.stateTimer = 0;
+    blockedSim.boss.stateDuration = 1.75;
+    blockedSim.laser.active = true;
+    blockedSim.laser.startAngle = Math.PI;
+    blockedSim.laser.endAngle = Math.PI;
+    blockedSim.laser.angle = Math.PI;
+    blockedSim.player.x = -11.2;
+    blockedSim.player.z = 4.35;
+
+    stepSimulation(blockedSim, neutralInput(), SIM_FIXED_DT);
+    expect(blockedSim.laser.impactX).toBeGreaterThan(-8.6);
+    expect(blockedSim.player.hp).toBe(PLAYER_CONSTANTS.maxHp);
+
+    // 2. Crossing the shallow +Z deck puddle (around x=4.3, z=3.85) electrifies water WITHOUT truncating impactDist
+    expect(isPointInWater(4.3, 3.85)).toBe(true);
+    expect(isPointInWater(0, 3.85)).toBe(false);
+
+    const puddleSim = createInitialSimulation('playing');
+    puddleSim.boss.x = 8.8;
+    puddleSim.boss.z = 2.69; // getLaserOrigin -> (~7.3, 3.85) when facing Math.PI
+    puddleSim.boss.facing = Math.PI;
+    puddleSim.boss.state = 'attack_laser';
+    puddleSim.boss.stateTimer = 0;
+    puddleSim.boss.stateDuration = 1.75;
+    puddleSim.laser.active = true;
+    puddleSim.laser.startAngle = Math.PI;
+    puddleSim.laser.endAngle = Math.PI;
+    puddleSim.laser.angle = Math.PI;
+    puddleSim.player.x = 0;
+    puddleSim.player.z = 3.85; // Dry central deck west of the +Z puddle
+
+    stepSimulation(puddleSim, neutralInput(), SIM_FIXED_DT);
+    expect(puddleSim.waterLiveTimer).toBeCloseTo(BOSS_CONSTANTS.waterElectrifyDuration, 4);
+    expect(puddleSim.laser.hittingWater).toBe(true);
+    expect(puddleSim.laser.impactX).toBeLessThan(-7.0);
+    expect(puddleSim.player.hp).toBe(PLAYER_CONSTANTS.maxHp - 1);
+
+    // 3. Smoothly rotates boss facing toward sim.laser.startAngle during telegraph_laser (no 45-deg snap)
+    const rotSim = createInitialSimulation('playing');
+    rotSim.boss.facing = Math.PI;
+    rotSim.boss.state = 'telegraph_laser';
+    rotSim.boss.stateTimer = 0;
+    rotSim.boss.stateDuration = 0.72;
+    rotSim.laser.telegraphing = true;
+    rotSim.laser.startAngle = Math.PI - 0.78;
+    rotSim.laser.endAngle = Math.PI + 0.92;
+    rotSim.laser.angle = rotSim.laser.startAngle;
+
+    let prevFacing = rotSim.boss.facing;
+    while (rotSim.boss.state === 'telegraph_laser') {
+      stepSimulation(rotSim, neutralInput(), SIM_FIXED_DT);
+      const stepDelta = Math.abs(normalizeAngle(rotSim.boss.facing - prevFacing));
+      expect(stepDelta).toBeLessThan(0.12);
+      prevFacing = rotSim.boss.facing;
+    }
+    expect(rotSim.boss.state).toBe('attack_laser');
+    // First tick of attack_laser also should not snap
+    stepSimulation(rotSim, neutralInput(), SIM_FIXED_DT);
+    expect(Math.abs(normalizeAngle(rotSim.boss.facing - prevFacing))).toBeLessThan(0.12);
   });
 });

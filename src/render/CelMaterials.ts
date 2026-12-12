@@ -185,7 +185,7 @@ export function addInkOutline(
   });
   const outline = new THREE.Mesh(mesh.geometry, mat);
   outline.name = `${mesh.name}_outline`;
-  outline.layers.set(0);
+  outline.layers.set(2);
   mesh.add(outline);
   return outline;
 }

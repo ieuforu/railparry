@@ -239,9 +239,10 @@ export function createPostPipeline(
     scene.background = prevBg;
     renderer.setRenderTarget(null);
 
-    // 2. Enable both Layer 0 (solid) and Layer 1 (emissive VFX/water/rain) for main composer pass
+    // 2. Enable Layer 0 (solid), Layer 1 (emissive VFX/water/rain), and Layer 2 (inverted-hull outlines) for main composer pass
     camera.layers.enable(0);
     camera.layers.enable(1);
+    camera.layers.enable(2);
 
     finishPass.uniforms.uTime.value = time;
     finishPass.uniforms.uChromatic.value = chromaticStrength;
