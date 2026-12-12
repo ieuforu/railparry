@@ -1,5 +1,7 @@
 # RAILPARRY
 
+[![CI](https://github.com/ieuforu/railparry/actions/workflows/ci.yml/badge.svg)](https://github.com/ieuforu/railparry/actions/workflows/ci.yml)
+
 **Play Live:** [https://railparry.selena.ink](https://railparry.selena.ink)
 
 ![RailParry cel-shaded parry boss rush gameplay](docs/demo.gif)
